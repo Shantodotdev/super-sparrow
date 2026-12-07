@@ -53,6 +53,14 @@ struct CaptureMenu(Mutex<Option<MenuItem<Wry>>>);
 
 /// Starts the desktop app.
 pub fn run() {
+    // GTK 3 opens its own file chooser unless told to use the desktop portal, so file pickers
+    // would ignore the desktop's own dialog (KDE's on Plasma). A value the user set is kept.
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("GTK_USE_PORTAL").is_none() {
+        // SAFETY: no other thread exists yet; Tauri and GTK start below.
+        unsafe { std::env::set_var("GTK_USE_PORTAL", "1") };
+    }
+
     let context = tauri::generate_context!();
     #[cfg(target_os = "linux")]
     glib::set_prgname(Some(context.config().identifier.as_str()));
