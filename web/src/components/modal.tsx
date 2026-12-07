@@ -42,11 +42,19 @@ export function Modal({
       return;
     }
     if (!present) return;
+    // The desktop webview keeps keys going to a focused input after its dialog is removed, even
+    // when the input was disabled during a save and the page reports nothing focused. That blocks
+    // page shortcuts, so take focus onto the surface and release it before the dialog leaves.
+    const active = document.activeElement;
+    if (!active || active === document.body || dialog.current?.contains(active)) {
+      dialog.current?.focus({ preventScroll: true });
+      dialog.current?.blur();
+    }
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(
       () => {
         setPresent(false);
-        previousFocus.current?.focus();
+        if (previousFocus.current?.isConnected) previousFocus.current.focus();
         previousFocus.current = null;
       },
       reducedMotion ? 0 : exitDuration,
