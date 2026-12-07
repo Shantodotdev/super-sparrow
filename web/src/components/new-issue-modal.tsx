@@ -163,7 +163,11 @@ export function NewIssueModal({
     const { rejected } = uploads.add(files);
     if (rejected.length > 0) setError(rejected.join(" "));
   };
-  const { dragging, handlers: dropHandlers } = useFileDrop(addFiles, !open || !!createdKey);
+  const { dragging, handlers: dropHandlers } = useFileDrop(
+    addFiles,
+    !open || !!createdKey,
+    setError,
+  );
 
   const resetFields = () => {
     setTitle("");

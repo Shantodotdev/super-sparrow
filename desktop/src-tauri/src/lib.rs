@@ -4,6 +4,7 @@
 
 mod capture;
 mod cli_login;
+mod dropped_files;
 mod server_url;
 mod settings;
 mod shortcut;
@@ -98,6 +99,7 @@ pub fn run() {
         ))))
         .manage(CaptureMenu(Mutex::new(None)))
         .manage(capture::CaptureState::default())
+        .manage(dropped_files::DroppedFiles::default())
         .invoke_handler(tauri::generate_handler![
             hide_capture,
             toggle_quick_capture,
@@ -107,6 +109,8 @@ pub fn run() {
             notify,
             capture::capture_screen,
             capture::end_capture,
+            dropped_files::dropped_files,
+            dropped_files::read_dropped_file,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -338,7 +342,9 @@ fn connect(app: &AppHandle, server: url::Url, show: bool) -> tauri::Result<()> {
             .permission("allow-configure-shortcut")
             .permission("allow-notify")
             .permission("allow-capture-screen")
-            .permission("allow-end-capture"),
+            .permission("allow-end-capture")
+            .permission("allow-dropped-files")
+            .permission("allow-read-dropped-file"),
     )?;
     let revealed = Arc::new(AtomicBool::new(!show));
     let on_load_revealed = Arc::clone(&revealed);
@@ -356,6 +362,8 @@ fn connect(app: &AppHandle, server: url::Url, show: bool) -> tauri::Result<()> {
         // Tauri's file-drop handler swallows the page's own drag and drop, which moves
         // issues between statuses, and crashes WebKitGTK on Linux.
         .disable_drag_drop_handler()
+        // A file dropped where the page takes no drop would replace the app with the file.
+        .on_navigation(|url| url.scheme() != "file")
         .on_page_load(move |window, payload| {
             capture::restore_if_capturing(&window);
             if payload.event() == PageLoadEvent::Finished
@@ -367,6 +375,8 @@ fn connect(app: &AppHandle, server: url::Url, show: bool) -> tauri::Result<()> {
         })
         .build()?;
     hide_on_close(&main);
+    #[cfg(target_os = "linux")]
+    dropped_files::watch(&main)?;
     if show {
         let fallback_window = main.clone();
         std::thread::spawn(move || {
@@ -404,6 +414,8 @@ fn open_capture(app: &AppHandle, server: &url::Url) -> tauri::Result<WebviewWind
         .center()
         .visible(false)
         .disable_drag_drop_handler()
+        // A file dropped where the page takes no drop would replace the app with the file.
+        .on_navigation(|url| url.scheme() != "file")
         .on_page_load(move |window, payload| {
             capture::restore_if_capturing(&window);
             if payload.event() == PageLoadEvent::Finished

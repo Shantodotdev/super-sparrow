@@ -1,3 +1,5 @@
+import { desktopInvoke } from "./desktop";
+
 /** The largest file the server takes. */
 export const maxVideoBytes = 5_000_000_000;
 
@@ -104,12 +106,108 @@ export function screenshotFilename(taken: Date): string {
   return `screenshot-${day}-${time}.png`;
 }
 
+/** Content types for common files the desktop app reads from disk, by extension. */
+const typesByExtension: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  pdf: "application/pdf",
+  md: "text/markdown",
+  markdown: "text/markdown",
+  txt: "text/plain",
+  log: "text/plain",
+  csv: "text/csv",
+  tsv: "text/tab-separated-values",
+  json: "application/json",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  zip: "application/zip",
+  mp4: "video/mp4",
+  webm: "video/webm",
+  mov: "video/quicktime",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+};
+
+/** Guesses a file's content type from its name, or "" when the extension is unknown. */
+export function typeForFilename(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? (typesByExtension[name.slice(dot + 1).toLowerCase()] ?? "") : "";
+}
+
+/**
+ * Reads the files of the latest drag through the desktop app. The Linux desktop webview names
+ * dropped files without their contents, so the app reads them from disk instead. Returns no files
+ * outside the desktop app.
+ */
+export async function desktopDroppedFiles(): Promise<File[]> {
+  const invoke = desktopInvoke();
+  if (!invoke) return [];
+
+  const dropped = await invoke<{ path: string; name: string }[]>("dropped_files");
+  return Promise.all(
+    dropped.map(async ({ path, name }) => {
+      const bytes = await invoke<ArrayBuffer | number[]>("read_dropped_file", { path });
+      const body = bytes instanceof ArrayBuffer ? bytes : new Uint8Array(bytes);
+      return new File([body], name, { type: typeForFilename(name) });
+    }),
+  );
+}
+
 /** The files in a drop, if there are any. */
 export function transferredFiles(data: DataTransfer | null | undefined): File[] {
   return Array.from(data?.files ?? []);
 }
 
+/** Whether a drag that started inside the page is under way, such as moving an issue. */
+let pageDragActive = false;
+
 /** Whether a drag carries files, as opposed to text or a link. */
 export function dragHasFiles(data: DataTransfer | null | undefined): boolean {
-  return Array.from(data?.types ?? []).includes("Files");
+  const types = Array.from(data?.types ?? []);
+  if (types.includes("Files")) return true;
+
+  // The desktop webview can report files dragged from a file manager as a URI list alone.
+  return !pageDragActive && types.includes("text/uri-list");
+}
+
+/**
+ * Stops files dropped outside a drop area from replacing the app with the file, which browsers
+ * and the desktop webview do by default. Drop areas and editors that handle the drop first are
+ * left alone. Returns a function that removes the guard.
+ */
+export function guardStrayFileDrops(target: Window): () => void {
+  const started = () => {
+    pageDragActive = true;
+  };
+  const ended = () => {
+    pageDragActive = false;
+  };
+  const stray = (event: DragEvent) => !event.defaultPrevented && dragHasFiles(event.dataTransfer);
+
+  const over = (event: DragEvent) => {
+    if (!stray(event) || isEditable(event.target)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "none";
+  };
+  const drop = (event: DragEvent) => {
+    if (stray(event)) event.preventDefault();
+  };
+
+  target.addEventListener("dragstart", started, true);
+  target.addEventListener("dragend", ended, true);
+  target.addEventListener("dragover", over);
+  target.addEventListener("drop", drop);
+  return () => {
+    target.removeEventListener("dragstart", started, true);
+    target.removeEventListener("dragend", ended, true);
+    target.removeEventListener("dragover", over);
+    target.removeEventListener("drop", drop);
+  };
+}
+
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && target.isContentEditable;
 }

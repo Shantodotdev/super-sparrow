@@ -19,6 +19,8 @@ fn main() {
             "notify",
             "capture_screen",
             "end_capture",
+            "dropped_files",
+            "read_dropped_file",
         ]),
     ))
     .expect("build the desktop app");

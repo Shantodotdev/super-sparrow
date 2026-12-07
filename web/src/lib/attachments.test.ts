@@ -7,6 +7,7 @@ import {
   maxVideoBytes,
   queueFiles,
   screenshotFilename,
+  typeForFilename,
   uploadProblem,
 } from "./attachments";
 
@@ -105,5 +106,20 @@ describe("screenshotFilename", () => {
     expect(screenshotFilename(new Date(2026, 10, 9, 4, 5, 6))).toBe(
       "screenshot-20261109-040506.png",
     );
+  });
+});
+
+describe("typeForFilename", () => {
+  test("knows common extensions in any case", () => {
+    expect(typeForFilename("notes.MD")).toBe("text/markdown");
+    expect(typeForFilename("report.docx")).toBe(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
+  });
+
+  test("leaves unknown and missing extensions empty", () => {
+    expect(typeForFilename("archive.xyz")).toBe("");
+    expect(typeForFilename("Makefile")).toBe("");
+    expect(typeForFilename(".env")).toBe("");
   });
 });

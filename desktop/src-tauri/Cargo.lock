@@ -4230,6 +4230,7 @@ name = "super-sparrow"
 version = "0.2.1"
 dependencies = [
  "glib",
+ "gtk",
  "image",
  "serde",
  "serde_json",

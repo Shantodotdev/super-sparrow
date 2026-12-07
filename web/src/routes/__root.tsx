@@ -17,6 +17,7 @@ import { clearQueryCache } from "../queries/persistence";
 import { desktopInvoke } from "../lib/desktop";
 import interFont from "../assets/inter-variable.ttf?url";
 import { retireServiceWorker } from "../lib/retire-service-worker";
+import { guardStrayFileDrops } from "../lib/attachments";
 
 /** The HTML shell around every page, with the shared query client from the router context. */
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
@@ -106,6 +107,7 @@ function RootLayout() {
   const { queryClient } = Route.useRouteContext();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  useEffect(() => guardStrayFileDrops(window), []);
   useEffect(() => {
     if ("serviceWorker" in navigator)
       void retireServiceWorker(navigator.serviceWorker, window.location.origin).catch(
