@@ -111,6 +111,10 @@
   * {
     @apply box-border;
   }
+  html,
+  body {
+    @apply overscroll-none;
+  }
   body {
     @apply m-0 min-w-[320px];
   }

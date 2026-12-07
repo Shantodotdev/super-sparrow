@@ -16,7 +16,7 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="sticky top-0 left-0 z-1 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col self-start border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 max-[700px]:w-[66px] max-[700px]:basis-[66px] max-[700px]:px-[8px] max-[700px]:py-[20px]">
+      <aside className="z-1 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 max-[700px]:w-[66px] max-[700px]:basis-[66px] max-[700px]:px-[8px] max-[700px]:py-[20px]">
         <div className="flex items-center justify-center px-[13px] max-[700px]:px-[5px]">
           <img
             src="/logo.png"

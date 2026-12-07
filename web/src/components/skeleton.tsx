@@ -12,11 +12,11 @@ function Bone({ className }: { className: string }) {
 export function AppShellSkeleton() {
   return (
     <div
-      className="flex min-h-screen bg-[#08090b]"
+      className="flex h-dvh overflow-hidden bg-[#08090b]"
       role="status"
       aria-label="Loading Super Sparrow"
     >
-      <aside className="sticky top-0 left-0 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 max-[700px]:w-[66px] max-[700px]:basis-[66px] max-[700px]:px-[8px]">
+      <aside className="flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 max-[700px]:w-[66px] max-[700px]:basis-[66px] max-[700px]:px-[8px]">
         <div className="flex items-center justify-center">
           <Bone className="size-16 rounded-2xl max-[700px]:size-10" />
         </div>
@@ -35,7 +35,7 @@ export function AppShellSkeleton() {
           <Bone className="h-8 w-full rounded-[6px]" />
         </div>
       </aside>
-      <main className="min-w-0 flex-1 pt-6">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-none pt-6">
         <div className="mb-5 flex items-center gap-3 px-[26px] max-[700px]:px-4">
           <Bone className="h-10 w-[260px] rounded-full" />
           <Bone className="h-9 w-24 rounded-full" />

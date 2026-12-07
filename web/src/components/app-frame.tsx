@@ -1,12 +1,19 @@
 import type { ReactNode } from "react";
 import { Sidebar } from "./sidebar";
 
-/** Keeps navigation and page geometry independent of resource loading and background refreshes. */
+/**
+ * Keeps navigation and page geometry independent of resource loading and background refreshes.
+ * The frame fills the viewport and only `main` scrolls: scrolling the document made the desktop
+ * webview reposition the sticky sidebar and headers a frame late, so they bounced and flashed.
+ */
 export function AppFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen">
+    <div className="flex h-dvh overflow-hidden">
       <Sidebar />
-      <main className="min-w-0 flex-1 [&:has(>_.issue-board)]:flex [&:has(>_.issue-board)]:h-dvh [&:has(>_.issue-board)]:min-h-0 [&:has(>_.issue-board)]:flex-col [&:has(>_.issue-board)]:overflow-hidden">
+      <main
+        id="app-main"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-none [&:has(>_.issue-board)]:flex [&:has(>_.issue-board)]:flex-col [&:has(>_.issue-board)]:overflow-hidden"
+      >
         {children}
       </main>
     </div>
