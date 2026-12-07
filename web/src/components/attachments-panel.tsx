@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, File as FileIcon, FileText, Trash2 } from "lucide-react";
+import { Download, File as FileIcon, FileText, Trash2, Upload } from "lucide-react";
 import { useFileDrop } from "../hooks/use-file-drop";
 import { attachmentKind, formatBytes } from "../lib/attachments";
 import { formatRelative } from "../lib/format";
@@ -21,14 +21,20 @@ const iconButton =
 
 /**
  * The files of an issue, a subissue, or a finding. Files are added with the button, or by
- * dropping them on the panel, and upload straight away.
+ * dropping them on the panel, and upload straight away. With `onOpen`, choosing a file opens it
+ * there instead of previewing images in a dialog and downloading everything else. The `dropzone`
+ * variant, for a page of its own, leads with a large dashed area to drop files on.
  */
 export function AttachmentsPanel({
   scope,
   className = "mt-6 max-w-[850px]",
+  onOpen,
+  variant = "panel",
 }: {
   scope: AttachmentScope;
   className?: string;
+  onOpen?: (attachment: Attachment) => void;
+  variant?: "panel" | "dropzone";
 }) {
   const attachments = useQuery(attachmentsQuery(scope));
   const me = useQuery(meQuery);
@@ -59,22 +65,52 @@ export function AttachmentsPanel({
   const canDelete = me.data?.kind === "human";
   const items = attachments.data ?? [];
 
+  const buttons = (
+    <AttachmentButtons onFiles={addFiles} onError={(message) => setProblems([message])} />
+  );
+  const dropzone = variant === "dropzone";
+
   return (
     <section
       aria-label="Attachments"
       tabIndex={0}
-      className={`${className} rounded-xl border bg-[#0d0f12] p-3 outline-none focus-visible:border-[#3a4a78] ${dragging ? "border-[#426fff] bg-[#10141c]" : "border-[#222730]"}`}
+      className={
+        dropzone
+          ? `${className} outline-none`
+          : `${className} rounded-xl border bg-[#0d0f12] p-3 outline-none focus-visible:border-[#3a4a78] ${dragging ? "border-[#426fff] bg-[#10141c]" : "border-[#222730]"}`
+      }
       {...handlers}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <h2 className="m-0 mr-auto text-[13px] font-semibold text-[#d7dfeb]">
-          Attachments
-          {items.length > 0 && (
-            <span className="ml-2 font-normal text-[#9ba9bc]">{items.length}</span>
-          )}
-        </h2>
-        <AttachmentButtons onFiles={addFiles} onError={(message) => setProblems([message])} />
-      </div>
+      {dropzone ? (
+        <div
+          className={`flex min-h-[220px] flex-col items-center justify-center gap-3 rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors ${dragging ? "border-[#426fff] bg-[#10141c]" : "border-[#2c323d] bg-[#0d0f12]"}`}
+        >
+          <span
+            className={`grid size-12 place-items-center rounded-full ${dragging ? "bg-[#1a2540] text-[#8fa9ff]" : "bg-[#171b21] text-[#9ba9bc]"}`}
+          >
+            <Upload aria-hidden="true" className="size-5" />
+          </span>
+          <div>
+            <p className="m-0 text-[14px] font-medium text-[#d7dfeb]">
+              {dragging ? "Release to upload" : "Drop files here to attach them"}
+            </p>
+            <p className="m-0 mt-1 text-[12px] text-[#9ba9bc]">
+              Or add them from your computer, or take a screenshot.
+            </p>
+          </div>
+          <div className="flex flex-wrap justify-center gap-2">{buttons}</div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="m-0 mr-auto text-[13px] font-semibold text-[#d7dfeb]">
+            Attachments
+            {items.length > 0 && (
+              <span className="ml-2 font-normal text-[#9ba9bc]">{items.length}</span>
+            )}
+          </h2>
+          {buttons}
+        </div>
+      )}
 
       {problems.length > 0 && (
         <div role="alert" className="mt-2 text-[12px] text-[#f2a9ae]">
@@ -103,7 +139,8 @@ export function AttachmentsPanel({
             attachment={attachment}
             uploader={actor(attachment.created_by_actor_id)?.display_name ?? "Unknown"}
             canDelete={canDelete}
-            onPreview={() => setPreview(attachment)}
+            onPreview={() => (onOpen ? onOpen(attachment) : setPreview(attachment))}
+            opensInApp={!!onOpen}
             onDelete={() => setDeleting(attachment)}
           />
         ))}
@@ -163,6 +200,7 @@ type AttachmentRowProps = {
   uploader: string;
   canDelete: boolean;
   onPreview: () => void;
+  opensInApp: boolean;
   onDelete: () => void;
 };
 
@@ -171,6 +209,7 @@ function AttachmentRow({
   uploader,
   canDelete,
   onPreview,
+  opensInApp,
   onDelete,
 }: AttachmentRowProps) {
   const kind = attachmentKind(attachment.content_type);
@@ -187,6 +226,15 @@ function AttachmentRow({
           >
             <img src={attachment.url} alt="" loading="lazy" className="size-full object-cover" />
           </button>
+        ) : opensInApp ? (
+          <button
+            type="button"
+            aria-label={`Open ${attachment.filename}`}
+            className="grid size-12 shrink-0 place-items-center rounded-md border border-[#222730] bg-[#0d0f12] p-0 text-[#9ba9bc] hover:text-[#d7dfeb]"
+            onClick={onPreview}
+          >
+            <FileKindIcon contentType={attachment.content_type} />
+          </button>
         ) : (
           <a
             href={attachment.url}
@@ -194,17 +242,24 @@ function AttachmentRow({
             aria-label={`Download ${attachment.filename}`}
             className="grid size-12 shrink-0 place-items-center rounded-md border border-[#222730] bg-[#0d0f12] text-[#9ba9bc] hover:text-[#d7dfeb]"
           >
-            {attachment.content_type === "application/pdf" ? (
-              <FileText aria-hidden="true" className="size-5" />
-            ) : (
-              <FileIcon aria-hidden="true" className="size-5" />
-            )}
+            <FileKindIcon contentType={attachment.content_type} />
           </a>
         )}
         <div className="min-w-0 flex-1">
-          <p className="m-0 truncate text-[13px] text-[#d7dfeb]" title={attachment.filename}>
-            {attachment.filename}
-          </p>
+          {opensInApp ? (
+            <button
+              type="button"
+              className="block max-w-full truncate border-0 bg-transparent p-0 text-left text-[13px] text-[#d7dfeb] hover:text-white hover:underline"
+              title={attachment.filename}
+              onClick={onPreview}
+            >
+              {attachment.filename}
+            </button>
+          ) : (
+            <p className="m-0 truncate text-[13px] text-[#d7dfeb]" title={attachment.filename}>
+              {attachment.filename}
+            </p>
+          )}
           <p className="m-0 mt-0.5 truncate text-[12px] text-[#9ba9bc]">
             {formatBytes(attachment.byte_size)} · {uploader} ·{" "}
             {formatRelative(attachment.created_at)}
@@ -231,7 +286,7 @@ function AttachmentRow({
           </button>
         )}
       </div>
-      {kind === "video" && (
+      {kind === "video" && !opensInApp && (
         <video
           controls
           preload="metadata"
@@ -240,5 +295,13 @@ function AttachmentRow({
         />
       )}
     </article>
+  );
+}
+
+function FileKindIcon({ contentType }: { contentType: string }) {
+  return contentType === "application/pdf" ? (
+    <FileText aria-hidden="true" className="size-5" />
+  ) : (
+    <FileIcon aria-hidden="true" className="size-5" />
   );
 }

@@ -211,8 +211,10 @@ export type Attachment = {
   content_type: string;
   byte_size: number;
   url: string;
+  revision: number;
   created_by_actor_id: string;
   created_at: string;
+  updated_at: string;
 };
 
 export type PullRequestState = "open" | "closed" | "merged";

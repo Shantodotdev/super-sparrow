@@ -1,6 +1,7 @@
 package r2
 
 import (
+	"bytes"
 	"context"
 	"crypto/hmac"
 	"crypto/sha256"
@@ -101,6 +102,28 @@ func (b *Bucket) Put(ctx context.Context, key, path string) (int64, error) {
 	}
 	response.Body.Close()
 	return size, nil
+}
+
+// PutBytes uploads data as key in a single request, replacing any existing object. The bucket
+// keeps the old copy until the new upload has completed.
+func (b *Bucket) PutBytes(ctx context.Context, key string, data []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, r2Timeout)
+	defer cancel()
+
+	request, err := b.newRequest(ctx, http.MethodPut, key, nil, bytes.NewReader(data))
+	if err != nil {
+		return err
+	}
+	request.ContentLength = int64(len(data))
+	request.Header.Set("Content-Type", "application/octet-stream")
+
+	hash := sha256.Sum256(data)
+	response, err := b.send(request, hex.EncodeToString(hash[:]))
+	if err != nil {
+		return fmt.Errorf("upload %s: %w", key, err)
+	}
+	response.Body.Close()
+	return nil
 }
 
 // Get downloads key. The caller closes the returned body.

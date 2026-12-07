@@ -21,7 +21,11 @@ export function refreshLiveEvents(client: QueryClient, events: ActivityEvent[]):
     if (typeof event.payload.key === "string") {
       eventIssueKeys.add(event.payload.key.toUpperCase());
     }
-    if (event.kind === "attachment.created" || event.kind === "attachment.deleted") {
+    if (
+      event.kind === "attachment.created" ||
+      event.kind === "attachment.updated" ||
+      event.kind === "attachment.deleted"
+    ) {
       if (typeof event.payload.issue_key === "string") {
         attachmentIssues.add(event.payload.issue_key.toUpperCase());
       }

@@ -1,8 +1,11 @@
 package store
 
 import (
+	"bytes"
+	"io"
 	"strings"
 	"testing"
+	"time"
 )
 
 func pngBytes() []byte {
@@ -465,5 +468,144 @@ func TestAttachmentTargetsMustBeOnTheSameIssue(t *testing.T) {
 		if tm.eventCount(t) != before {
 			t.Errorf("%s: an event was recorded", name)
 		}
+	}
+}
+
+// completed attaches data to a new issue and completes it.
+func (tm *team) completed(t *testing.T, by Caller, filename string, data []byte) Attachment {
+	t.Helper()
+	issue := tm.issue(t, tm.project(t, "WP").ID, "Fix header")
+	pending := tm.beginAndUpload(t, by, issue.Key(), filename, data)
+	return got(tm.store.CompleteAttachment(tm.ctx, by, pending.ID)).must(t)
+}
+
+func TestReplaceAttachmentContentRaisesRevisionAndSwapsObjects(t *testing.T) {
+	tm := newTeam(t)
+	attachment := tm.completed(t, tm.member, "notes.txt", []byte("hello world"))
+	if attachment.Revision != 1 || attachment.ObjectKey != attachment.ID {
+		t.Fatalf("new attachment %+v", attachment)
+	}
+	before := tm.eventCount(t)
+	tm.clock.advance(time.Minute)
+
+	updated, err := tm.store.ReplaceAttachmentContent(tm.ctx, tm.agent, attachment.ID, 1, pngBytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if updated.Revision != 2 || updated.ByteSize != int64(len(pngBytes())) || updated.ContentType != "image/png" ||
+		updated.ObjectKey == attachment.ID || !strings.HasPrefix(updated.ObjectKey, attachment.ID+"/") || !updated.UpdatedAt.After(attachment.UpdatedAt) {
+		t.Fatalf("updated %+v", updated)
+	}
+	if tm.objects.Has(attachment.ID) || !tm.objects.Has(updated.ObjectKey) {
+		t.Fatalf("objects %v", tm.objects.Keys())
+	}
+
+	content := got(tm.store.ReadAttachmentContent(tm.ctx, updated)).must(t)
+	defer content.Close()
+	if data, err := io.ReadAll(content); err != nil || !bytes.Equal(data, pngBytes()) {
+		t.Fatalf("content %q (%v)", data, err)
+	}
+
+	if tm.eventCount(t) != before+1 {
+		t.Fatalf("events %d, want %d", tm.eventCount(t), before+1)
+	}
+	event := tm.lastEvent(t)
+	if event.Kind != "attachment.updated" || event.ActorID != tm.agent.ActorID || event.ProjectID != attachment.ProjectID ||
+		!strings.Contains(string(event.Payload), `"revision":2`) || !strings.Contains(string(event.Payload), `"attachment_id":"`+attachment.ID+`"`) {
+		t.Fatalf("event %+v %s", event, event.Payload)
+	}
+
+	if url := tm.store.DownloadURL(updated, "text/plain", "attachment"); !strings.Contains(url, "/get/"+updated.ObjectKey+"?") {
+		t.Fatalf("download url %s does not use the new object", url)
+	}
+	data, _, err := tm.store.ReadAttachmentPrefix(tm.ctx, updated, 4)
+	if err != nil || !bytes.HasPrefix(pngBytes(), data) {
+		t.Fatalf("prefix %q (%v)", data, err)
+	}
+
+	again, err := tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, attachment.ID, 2, []byte("third"))
+	if err != nil || again.Revision != 3 || tm.objects.Has(updated.ObjectKey) {
+		t.Fatalf("second replace %+v (%v), old object kept %v", again, err, tm.objects.Has(updated.ObjectKey))
+	}
+}
+
+func TestReplaceAttachmentContentRefusesStaleRevisionAndCleansUp(t *testing.T) {
+	tm := newTeam(t)
+	attachment := tm.completed(t, tm.member, "notes.txt", []byte("hello world"))
+	got(tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, attachment.ID, 1, []byte("second"))).must(t)
+	before := tm.eventCount(t)
+	keys := len(tm.objects.Keys())
+
+	for _, revision := range []int{1, 3, 0} {
+		_, err := tm.store.ReplaceAttachmentContent(tm.ctx, tm.agent, attachment.ID, revision, []byte("stale"))
+		wantErr(t, err, ErrConflict)
+		if !strings.Contains(Explain(err), "revision 2") {
+			t.Errorf("message %q does not name the current revision", Explain(err))
+		}
+	}
+
+	current := got(tm.store.GetAttachment(tm.ctx, attachment.ID)).must(t)
+	if current.Revision != 2 || current.ByteSize != int64(len("second")) || tm.eventCount(t) != before || len(tm.objects.Keys()) != keys {
+		t.Fatalf("stale replaces changed %+v, events %d, objects %v", current, tm.eventCount(t), tm.objects.Keys())
+	}
+}
+
+func TestReplaceAttachmentContentRefusesBadInput(t *testing.T) {
+	tm := newTeam(t)
+	issue := tm.issue(t, tm.project(t, "WP").ID, "Fix header")
+	pending := tm.beginAndUpload(t, tm.member, issue.Key(), "p.txt", []byte("pending"))
+	attachment := got(tm.store.CompleteAttachment(tm.ctx, tm.member, tm.beginAndUpload(t, tm.member, issue.Key(), "notes.txt", []byte("hello")).ID)).must(t)
+	before := tm.eventCount(t)
+
+	_, err := tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, pending.ID, 1, []byte("x"))
+	wantErr(t, err, ErrNotFound)
+	_, err = tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, "missing", 1, []byte("x"))
+	wantErr(t, err, ErrNotFound)
+	_, err = tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, attachment.ID, 1, nil)
+	wantInvalid(t, err, "body")
+	_, err = tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, attachment.ID, 1, make([]byte, MaxEditableBytes+1))
+	wantErr(t, err, ErrTooLarge)
+
+	if tm.eventCount(t) != before || got(tm.store.GetAttachment(tm.ctx, attachment.ID)).must(t).Revision != 1 {
+		t.Fatal("a refused replace changed the attachment")
+	}
+	if !tm.objects.Has(pending.ID) || !tm.objects.Has(attachment.ID) || len(tm.objects.Keys()) != 2 {
+		t.Fatalf("objects %v", tm.objects.Keys())
+	}
+}
+
+func TestReadAttachmentContentRefusesLargeFiles(t *testing.T) {
+	tm := newTeam(t)
+	issue := tm.issue(t, tm.project(t, "WP").ID, "Fix header")
+	pending := tm.beginAndUpload(t, tm.member, issue.Key(), "big.bin", []byte("head"))
+	tm.objects.PutSize(pending.ID, []byte("head"), MaxEditableBytes+1)
+	attachment := got(tm.store.CompleteAttachment(tm.ctx, tm.member, pending.ID)).must(t)
+
+	_, err := tm.store.ReadAttachmentContent(tm.ctx, attachment)
+	wantErr(t, err, ErrTooLarge)
+}
+
+func TestDeleteAttachmentAndProjectRemoveEditedObjects(t *testing.T) {
+	tm := newTeam(t)
+	project := tm.project(t, "WP")
+	issue := tm.issue(t, project.ID, "Fix header")
+	first := got(tm.store.CompleteAttachment(tm.ctx, tm.member, tm.beginAndUpload(t, tm.member, issue.Key(), "a.txt", []byte("one")).ID)).must(t)
+	second := got(tm.store.CompleteAttachment(tm.ctx, tm.member, tm.beginAndUpload(t, tm.member, issue.Key(), "b.txt", []byte("two")).ID)).must(t)
+	first = got(tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, first.ID, 1, []byte("one edited"))).must(t)
+	second = got(tm.store.ReplaceAttachmentContent(tm.ctx, tm.member, second.ID, 1, []byte("two edited"))).must(t)
+
+	if err := tm.store.DeleteAttachment(tm.ctx, tm.member, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	if tm.objects.Has(first.ObjectKey) || !tm.objects.Has(second.ObjectKey) {
+		t.Fatalf("objects after delete %v", tm.objects.Keys())
+	}
+
+	if err := tm.store.DeleteProject(tm.ctx, tm.owner, project.ID); err != nil {
+		t.Fatal(err)
+	}
+	if keys := tm.objects.Keys(); len(keys) != 0 {
+		t.Fatalf("objects remain after project deletion: %v", keys)
 	}
 }

@@ -1,6 +1,9 @@
 package httpserver
 
 import (
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -8,6 +11,9 @@ import (
 
 	"github.com/shantodotdev/super-sparrow/server/internal/store"
 )
+
+// contentUploadTimeout is how long a replacement file has to arrive.
+const contentUploadTimeout = 5 * time.Minute
 
 type attachmentView struct {
 	ID               string    `json:"id"`
@@ -18,16 +24,18 @@ type attachmentView struct {
 	Filename         string    `json:"filename"`
 	ContentType      string    `json:"content_type"`
 	ByteSize         int64     `json:"byte_size"`
+	Revision         int       `json:"revision"`
 	URL              string    `json:"url"`
 	CreatedByActorID string    `json:"created_by_actor_id"`
 	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
 }
 
 func newAttachmentView(a store.Attachment) attachmentView {
 	return attachmentView{ID: a.ID, ProjectKey: a.ProjectKey, IssueKey: a.IssueKey, SubissueID: a.SubissueID,
 		FindingID: a.FindingID, Filename: a.Filename,
-		ContentType: a.ContentType, ByteSize: a.ByteSize, URL: a.URLPath(),
-		CreatedByActorID: a.CreatedByID, CreatedAt: a.CreatedAt}
+		ContentType: a.ContentType, ByteSize: a.ByteSize, Revision: a.Revision, URL: a.URLPath(),
+		CreatedByActorID: a.CreatedByID, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}
 }
 
 // inlineTypes are the content types a browser may show in the page. Everything else, including
@@ -161,6 +169,67 @@ func (s *server) downloadAttachment(w http.ResponseWriter, r *http.Request) erro
 
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.Redirect(w, r, s.store.DownloadURL(attachment, contentType, disposition), http.StatusFound)
+	return nil
+}
+
+// attachmentContent streams the attachment's bytes through the server so the app can edit them,
+// without a cross-origin read of the bucket. The bytes are sent as an opaque download that a
+// browser never renders, whatever the file holds.
+func (s *server) attachmentContent(w http.ResponseWriter, r *http.Request) error {
+	attachment, err := s.store.GetAttachment(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+
+	content, err := s.store.ReadAttachmentContent(r.Context(), attachment)
+	if err != nil {
+		return err
+	}
+	defer content.Close()
+
+	header := w.Header()
+	header.Set("Content-Type", "application/octet-stream")
+	header.Set("X-Content-Type-Options", "nosniff")
+	header.Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	header.Set("Content-Disposition", "attachment; filename*=UTF-8''"+encodeFilename(attachment.Filename))
+	header.Set("Cache-Control", "private, no-store")
+	header.Set("ETag", `"`+strconv.Itoa(attachment.Revision)+`"`)
+	header.Set("Content-Length", strconv.FormatInt(attachment.ByteSize, 10))
+
+	w.WriteHeader(http.StatusOK)
+	// The headers are sent, so a failed copy can only cut the body short, which the client sees
+	// as fewer bytes than Content-Length.
+	_, _ = io.Copy(w, content)
+	return nil
+}
+
+// replaceAttachmentContent replaces the attachment's file with the raw request body. The revision
+// query parameter names the revision the edit started from; a newer one answers 409.
+func (s *server) replaceAttachmentContent(w http.ResponseWriter, r *http.Request) error {
+	revision, err := strconv.Atoi(r.URL.Query().Get("revision"))
+	if err != nil || revision < 1 {
+		return &store.ValidationError{Field: "revision", Message: "must be the attachment's current revision, a whole number of at least 1"}
+	}
+
+	// The server's read timeout is sized for small JSON bodies, so a file gets a longer one.
+	if err := http.NewResponseController(w).SetReadDeadline(time.Now().Add(contentUploadTimeout)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return fmt.Errorf("extend read deadline: %w", err)
+	}
+
+	data, err := io.ReadAll(http.MaxBytesReader(w, r.Body, store.MaxEditableBytes))
+	var tooLarge *http.MaxBytesError
+	if errors.As(err, &tooLarge) {
+		return store.Refuse(store.ErrTooLarge, "file contents can be read and edited up to %d bytes", store.MaxEditableBytes)
+	}
+	if err != nil {
+		return &store.ValidationError{Field: "body", Message: "could not be read"}
+	}
+
+	attachment, err := s.store.ReplaceAttachmentContent(r.Context(), identityFrom(r.Context()).caller(), r.PathValue("id"), revision, data)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"attachment": newAttachmentView(attachment)})
 	return nil
 }
 

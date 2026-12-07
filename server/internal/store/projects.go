@@ -80,7 +80,7 @@ func (s *Store) RenameProject(ctx context.Context, by Caller, projectID, name st
 // DeleteProject deletes a project with all of its milestones, labels, issues, attachments, reviews, and
 // comments. Its events stay as history. Only an owner can delete projects.
 func (s *Store) DeleteProject(ctx context.Context, by Caller, projectID string) error {
-	var attachmentIDs []string
+	var attachmentKeys []string
 	err := s.write(ctx, by, func(w *writeTx) error {
 		if err := w.requireOwner("delete projects"); err != nil {
 			return err
@@ -91,8 +91,8 @@ func (s *Store) DeleteProject(ctx context.Context, by Caller, projectID string) 
 			return err
 		}
 
-		// The rows go with the project; collect the IDs now to remove their files afterwards.
-		if attachmentIDs, err = attachmentIDsOfProject(w, project.ID); err != nil {
+		// The rows go with the project; collect the object keys now to remove their files afterwards.
+		if attachmentKeys, err = attachmentObjectKeysOfProject(w, project.ID); err != nil {
 			return err
 		}
 
@@ -117,7 +117,7 @@ func (s *Store) DeleteProject(ctx context.Context, by Caller, projectID string) 
 		return err
 	}
 
-	return s.removeAttachmentFiles(ctx, attachmentIDs)
+	return s.removeAttachmentFiles(ctx, attachmentKeys)
 }
 
 // GetProject returns the project with the given ID.

@@ -204,6 +204,8 @@ func New(opts Options) http.Handler {
 	s.route("POST /api/issues/{key}/reviews/{round}/findings/{finding}/attachments", signedIn, s.beginFindingAttachment)
 	s.route("GET /api/issues/{key}/reviews/{round}/findings/{finding}/attachments", signedIn, s.listFindingAttachments)
 	s.route("GET /api/attachments/{id}", signedIn, s.downloadAttachment)
+	s.route("GET /api/attachments/{id}/content", signedIn, s.attachmentContent)
+	s.route("PUT /api/attachments/{id}/content", signedIn, s.replaceAttachmentContent)
 	s.route("DELETE /api/attachments/{id}", humanOnly, s.deleteAttachment)
 
 	s.route("GET /api/events", signedIn, s.listEvents)

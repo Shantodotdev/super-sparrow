@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
 	"mime"
 	"net/http"
 	"strings"
@@ -21,6 +22,8 @@ const (
 	MaxAttachmentBytes = 100_000_000
 	// MaxVideoBytes is the largest video a person or agent can attach.
 	MaxVideoBytes = 5_000_000_000
+	// MaxEditableBytes is the largest file whose contents the server reads or replaces.
+	MaxEditableBytes = 25_000_000
 
 	maxFilenameBytes = 255
 	sniffBytes       = 512
@@ -32,8 +35,9 @@ const (
 	downloadTTL = 10 * time.Minute
 )
 
-// Objects is the bucket that holds the bytes of attached files, one object per attachment, keyed
-// by the attachment's ID. *r2.Bucket is the production implementation.
+// Objects is the bucket that holds the bytes of attached files, one object per attachment. A
+// file is keyed by the attachment's ID until its contents are replaced, then by a fresh key.
+// *r2.Bucket is the production implementation.
 type Objects interface {
 	// PresignPut returns a link for uploading the object with a PUT that carries exactly the
 	// given Content-Type.
@@ -45,6 +49,10 @@ type Objects interface {
 	Head(ctx context.Context, key string) (int64, error)
 	// GetPrefix returns the first limit bytes of the object.
 	GetPrefix(ctx context.Context, key string, limit int64) ([]byte, error)
+	// Get returns the whole object, or an error wrapping r2.ErrNotFound. The caller closes it.
+	Get(ctx context.Context, key string) (io.ReadCloser, error)
+	// PutBytes stores data as the object, replacing any object under the key.
+	PutBytes(ctx context.Context, key string, data []byte) error
 	Delete(ctx context.Context, key string) error
 }
 
@@ -70,6 +78,9 @@ type Attachment struct {
 	ContentType string
 	ByteSize    int64
 	Pending     bool
+	Revision    int
+	// ObjectKey is where the file's bytes are in the bucket: the ID until the contents are replaced.
+	ObjectKey   string
 	CreatedByID string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
@@ -86,7 +97,8 @@ type Upload struct {
 
 const attachmentSelect = `SELECT a.id, a.project_id, p.key, a.issue_id, p.key || '-' || i.number,
 	COALESCE(a.subissue_id, ''), COALESCE(a.finding_id, ''), a.filename,
-	a.content_type, a.byte_size, a.uploaded_at IS NULL, a.created_by_actor_id, a.created_at, a.updated_at
+	a.content_type, a.byte_size, a.uploaded_at IS NULL, a.revision, COALESCE(a.object_key, a.id),
+	a.created_by_actor_id, a.created_at, a.updated_at
 	FROM attachments a JOIN projects p ON p.id = a.project_id JOIN issues i ON i.id = a.issue_id`
 
 // BeginAttachment records a pending attachment on the issue and returns the link the client sends
@@ -231,13 +243,13 @@ func (s *Store) GetAttachment(ctx context.Context, id string) (Attachment, error
 // DownloadURL returns a short-lived link to the attachment's file in the bucket, answered with
 // the given content type and Content-Disposition.
 func (s *Store) DownloadURL(a Attachment, contentType, disposition string) string {
-	return s.objects.PresignGet(a.ID, contentType, disposition, downloadTTL)
+	return s.objects.PresignGet(a.ObjectKey, contentType, disposition, downloadTTL)
 }
 
 // ReadAttachmentPrefix reads at most limit bytes from the start of the attachment's file and
 // reports whether the file has more.
 func (s *Store) ReadAttachmentPrefix(ctx context.Context, a Attachment, limit int64) ([]byte, bool, error) {
-	data, err := s.objects.GetPrefix(ctx, a.ID, limit+1)
+	data, err := s.objects.GetPrefix(ctx, a.ObjectKey, limit+1)
 	if err != nil {
 		return nil, false, fmt.Errorf("read attachment %s: %w", a.ID, err)
 	}
@@ -320,6 +332,7 @@ func (s *Store) DeleteAttachment(ctx context.Context, by Caller, id string) erro
 		return s.discardAttachment(ctx, id)
 	}
 
+	var objectKey string
 	err = s.write(ctx, by, func(w *writeTx) error {
 		if err := w.requireHuman("delete attachments"); err != nil {
 			return err
@@ -331,6 +344,7 @@ func (s *Store) DeleteAttachment(ctx context.Context, by Caller, id string) erro
 		if attachment.Pending {
 			return notFound("attachment")
 		}
+		objectKey = attachment.ObjectKey
 
 		if _, err := w.exec(`DELETE FROM attachments WHERE id = ?`, attachment.ID); err != nil {
 			return fmt.Errorf("delete attachment %s: %w", id, err)
@@ -341,38 +355,38 @@ func (s *Store) DeleteAttachment(ctx context.Context, by Caller, id string) erro
 		return err
 	}
 
-	return s.removeAttachmentFiles(ctx, []string{id})
+	return s.removeAttachmentFiles(ctx, []string{objectKey})
 }
 
-// attachmentIDsOfProject returns the IDs of the project's attachments, for removing their files
-// after the project is deleted.
-func attachmentIDsOfProject(w *writeTx, projectID string) ([]string, error) {
-	rows, err := w.tx.QueryContext(w.ctx, `SELECT id FROM attachments WHERE project_id = ?`, projectID)
+// attachmentObjectKeysOfProject returns the bucket keys of the project's attachments, for removing
+// their files after the project is deleted.
+func attachmentObjectKeysOfProject(w *writeTx, projectID string) ([]string, error) {
+	rows, err := w.tx.QueryContext(w.ctx, `SELECT COALESCE(object_key, id) FROM attachments WHERE project_id = ?`, projectID)
 	if err != nil {
 		return nil, fmt.Errorf("list attachments of project: %w", err)
 	}
 	defer rows.Close()
 
-	var ids []string
+	var keys []string
 	for rows.Next() {
-		var id string
-		if err := rows.Scan(&id); err != nil {
-			return nil, fmt.Errorf("read attachment id: %w", err)
+		var key string
+		if err := rows.Scan(&key); err != nil {
+			return nil, fmt.Errorf("read attachment object key: %w", err)
 		}
-		ids = append(ids, id)
+		keys = append(keys, key)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("list attachments of project: %w", err)
 	}
-	return ids, nil
+	return keys, nil
 }
 
-// removeAttachmentFiles deletes the objects of attachments whose rows are already gone. It tries
-// every object and reports the first failure.
-func (s *Store) removeAttachmentFiles(ctx context.Context, ids []string) error {
+// removeAttachmentFiles deletes the objects at the bucket keys, whose attachment rows are already
+// gone or no longer point at them. It tries every object and reports the first failure.
+func (s *Store) removeAttachmentFiles(ctx context.Context, keys []string) error {
 	var first error
-	for _, id := range ids {
-		if err := s.objects.Delete(ctx, id); err != nil && first == nil {
+	for _, key := range keys {
+		if err := s.objects.Delete(ctx, key); err != nil && first == nil {
 			first = err
 		}
 	}
@@ -410,6 +424,97 @@ func attachmentPayload(a Attachment) map[string]any {
 	}
 }
 
+// ReadAttachmentContent opens the attachment's whole file for reading; the caller closes it. A
+// file over MaxEditableBytes is refused.
+func (s *Store) ReadAttachmentContent(ctx context.Context, a Attachment) (io.ReadCloser, error) {
+	if a.ByteSize > MaxEditableBytes {
+		return nil, errEditableTooLarge()
+	}
+
+	content, err := s.objects.Get(ctx, a.ObjectKey)
+	if err != nil {
+		return nil, fmt.Errorf("read content of attachment %s: %w", a.ID, err)
+	}
+	return content, nil
+}
+
+// ReplaceAttachmentContent replaces the file of a completed attachment with data, raising its
+// revision, and records attachment.updated. baseRevision is the revision the edit started from;
+// an attachment that has moved on is refused so no edit silently undoes another. The new bytes
+// are uploaded under a fresh key before the transaction, so the database is not locked during
+// the upload, and the old object is deleted once the change is committed. Any signed-in person
+// or agent can edit; the actor is the caller.
+func (s *Store) ReplaceAttachmentContent(ctx context.Context, by Caller, id string, baseRevision int, data []byte) (Attachment, error) {
+	if len(data) < 1 {
+		return Attachment{}, invalid("body", "must hold a file")
+	}
+	if len(data) > MaxEditableBytes {
+		return Attachment{}, errEditableTooLarge()
+	}
+
+	current, err := s.GetAttachment(ctx, id)
+	if err != nil {
+		return Attachment{}, err
+	}
+	if current.Revision != baseRevision {
+		return Attachment{}, staleAttachment(current, baseRevision)
+	}
+
+	newKey := current.ID + "/" + newID()
+	if err := s.objects.PutBytes(ctx, newKey, data); err != nil {
+		return Attachment{}, fmt.Errorf("upload new content of attachment %s: %w", id, err)
+	}
+
+	var previousKey string
+	var updated Attachment
+	err = s.write(ctx, by, func(w *writeTx) error {
+		attachment, err := getAttachment(w.ctx, w.tx, `a.id = ?`, id)
+		if err != nil {
+			return err
+		}
+		if attachment.Pending {
+			return notFound("attachment")
+		}
+		if attachment.Revision != baseRevision {
+			return staleAttachment(attachment, baseRevision)
+		}
+
+		_, err = w.exec(`UPDATE attachments SET object_key = ?, content_type = ?, byte_size = ?, revision = revision + 1, updated_at = ?
+			WHERE id = ?`, newKey, detectContentType(data[:min(len(data), sniffBytes)]), len(data), w.timestamp(), id)
+		if err != nil {
+			return fmt.Errorf("replace content of attachment %s: %w", id, err)
+		}
+
+		previousKey = attachment.ObjectKey
+		if updated, err = getAttachment(w.ctx, w.tx, `a.id = ?`, id); err != nil {
+			return err
+		}
+
+		payload := attachmentPayload(updated)
+		payload["revision"] = updated.Revision
+		return w.event(updated.ProjectID, TargetProject, updated.ProjectID, "attachment.updated", payload)
+	})
+	if err != nil {
+		// The new object was never referenced; failing to remove it only leaves an orphan.
+		_ = s.removeAttachmentFiles(ctx, []string{newKey})
+		return Attachment{}, err
+	}
+
+	// The change is committed; a failed delete only leaves an orphan, so it does not fail the edit.
+	_ = s.removeAttachmentFiles(ctx, []string{previousKey})
+	return updated, nil
+}
+
+// staleAttachment is the conflict for an edit that started from an older revision.
+func staleAttachment(current Attachment, baseRevision int) error {
+	return Refuse(ErrConflict, "attachment %s changed after revision %d and is now at revision %d; load it again, "+
+		"reapply your edit, and save it with revision %d", current.Filename, baseRevision, current.Revision, current.Revision)
+}
+
+func errEditableTooLarge() error {
+	return Refuse(ErrTooLarge, "file contents can be read and edited up to %d bytes", MaxEditableBytes)
+}
+
 func getAttachment(ctx context.Context, q querier, where string, args ...any) (Attachment, error) {
 	return scanAttachment(q.QueryRowContext(ctx, attachmentSelect+` WHERE `+where, args...))
 }
@@ -439,7 +544,7 @@ func scanAttachment(row scanner) (Attachment, error) {
 	var a Attachment
 	var created, updated string
 	err := row.Scan(&a.ID, &a.ProjectID, &a.ProjectKey, &a.IssueID, &a.IssueKey, &a.SubissueID, &a.FindingID, &a.Filename, &a.ContentType,
-		&a.ByteSize, &a.Pending, &a.CreatedByID, &created, &updated)
+		&a.ByteSize, &a.Pending, &a.Revision, &a.ObjectKey, &a.CreatedByID, &created, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Attachment{}, notFound("attachment")
 	}

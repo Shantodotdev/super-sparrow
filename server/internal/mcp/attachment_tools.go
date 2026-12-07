@@ -38,6 +38,7 @@ type attachmentOutput struct {
 	Filename    string       `json:"filename"`
 	ContentType string       `json:"content_type"`
 	ByteSize    int64        `json:"byte_size"`
+	Revision    int          `json:"revision"`
 	URL         string       `json:"url"`
 	CreatedBy   *actorOutput `json:"created_by"`
 	CreatedAt   time.Time    `json:"created_at"`
@@ -223,7 +224,7 @@ func (s *Server) newAttachmentOutput(ctx context.Context, names *actorNames, a s
 	}
 	return attachmentOutput{
 		ID: a.ID, IssueKey: a.IssueKey, SubissueID: a.SubissueID, FindingID: a.FindingID, Filename: a.Filename, ContentType: a.ContentType, ByteSize: a.ByteSize,
-		URL: s.absoluteURL(a.URLPath()), CreatedBy: creator, CreatedAt: a.CreatedAt,
+		Revision: a.Revision, URL: s.absoluteURL(a.URLPath()), CreatedBy: creator, CreatedAt: a.CreatedAt,
 	}, nil
 }
 

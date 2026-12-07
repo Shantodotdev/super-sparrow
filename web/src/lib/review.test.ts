@@ -76,3 +76,12 @@ test("issue drawer URLs preserve selected records only on review tabs", () => {
     expect(validateIssueSearch({ tab: "rounds", round }).round).toBeUndefined();
   }
 });
+
+test("issue URLs keep the opened file only on the attachments tab", () => {
+  expect(validateIssueSearch({ tab: "attachments", file: "file-id" })).toMatchObject({
+    tab: "attachments",
+    file: "file-id",
+  });
+  expect(validateIssueSearch({ tab: "comments", file: "file-id" }).file).toBeUndefined();
+  expect(validateIssueSearch({ tab: "attachments", file: "" }).file).toBeUndefined();
+});

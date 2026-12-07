@@ -1,11 +1,15 @@
 package httpserver
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
+	"strings"
 	"testing"
+
+	"github.com/shantodotdev/super-sparrow/server/internal/store"
 )
 
 type beginResponse struct {
@@ -325,4 +329,117 @@ func TestSubissueAndFindingAttachmentsAreListedSeparately(t *testing.T) {
 
 	a.call(http.MethodPost, "/api/issues/"+issue.Key+"/subissues/missing/attachments", a.member,
 		map[string]any{"filename": "x.png", "content_type": "image/png", "byte_size": 5}, http.StatusNotFound, nil)
+}
+
+// putContent sends a raw body to an attachment's content route.
+func (a *apiTeam) putContent(path, credential string, body []byte) *httptest.ResponseRecorder {
+	a.t.Helper()
+
+	request := httptest.NewRequest(http.MethodPut, path, bytes.NewReader(body))
+	request.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0")
+	request.Header.Set("Authorization", "Bearer "+credential)
+
+	response := httptest.NewRecorder()
+	a.handler.ServeHTTP(response, request)
+	return response
+}
+
+func TestAttachmentContentReadAndReplace(t *testing.T) {
+	a := newAPITeam(t)
+	issue := a.project()
+	view := a.attach(issue.Key, a.agent, "notes <1>.txt", "text/plain", []byte("hello"))
+	contentPath := view.URL + "/content"
+	if view.Revision != 1 || view.UpdatedAt.IsZero() {
+		t.Fatalf("view %+v", view)
+	}
+
+	response := a.request(http.MethodGet, contentPath, a.member, nil)
+	wantStatus(t, response, http.StatusOK)
+	header := response.Header()
+	if response.Body.String() != "hello" || header.Get("Content-Type") != "application/octet-stream" || header.Get("X-Content-Type-Options") != "nosniff" ||
+		header.Get("Content-Security-Policy") != "sandbox; default-src 'none'" || header.Get("Cache-Control") != "private, no-store" ||
+		header.Get("ETag") != `"1"` || header.Get("Content-Length") != "5" ||
+		header.Get("Content-Disposition") != "attachment; filename*=UTF-8''notes%20%3C1%3E.txt" {
+		t.Fatalf("headers %v body %q", header, response.Body)
+	}
+
+	var replaced struct {
+		Attachment attachmentView `json:"attachment"`
+	}
+	response = a.putContent(contentPath+"?revision=1", a.agent, []byte("hello again"))
+	wantStatus(t, response, http.StatusOK)
+	decode(t, response, &replaced)
+	if replaced.Attachment.Revision != 2 || replaced.Attachment.ByteSize != 11 || replaced.Attachment.ID != view.ID {
+		t.Fatalf("replaced %+v", replaced.Attachment)
+	}
+
+	response = a.request(http.MethodGet, contentPath, a.member, nil)
+	if response.Body.String() != "hello again" || response.Header().Get("ETag") != `"2"` {
+		t.Fatalf("after replace %q etag %s", response.Body, response.Header().Get("ETag"))
+	}
+
+	// The listing and the download link follow the new revision.
+	var listed attachmentList
+	a.call(http.MethodGet, attachmentsPath(issue.Key), a.owner, nil, http.StatusOK, &listed)
+	if len(listed.Attachments) != 1 || listed.Attachments[0].Revision != 2 {
+		t.Fatalf("listed %+v", listed)
+	}
+	_, location := a.redirect(view.URL, a.member)
+	if !strings.Contains(location.Path, "/"+view.ID+"/") {
+		t.Fatalf("download path %s does not use the replaced object", location.Path)
+	}
+}
+
+func TestAttachmentContentReplaceRefusals(t *testing.T) {
+	a := newAPITeam(t)
+	issue := a.project()
+	view := a.attach(issue.Key, a.agent, "notes.txt", "text/plain", []byte("hello"))
+	path := view.URL + "/content"
+	pending := a.begin(issue.Key, a.agent, "p.txt", "text/plain", 5).Attachment
+
+	cases := []struct {
+		name   string
+		path   string
+		body   []byte
+		status int
+		field  string
+	}{
+		{"stale revision", path + "?revision=7", []byte("x"), http.StatusConflict, ""},
+		{"missing revision", path, []byte("x"), http.StatusBadRequest, "revision"},
+		{"malformed revision", path + "?revision=one", []byte("x"), http.StatusBadRequest, "revision"},
+		{"zero revision", path + "?revision=0", []byte("x"), http.StatusBadRequest, "revision"},
+		{"empty body", path + "?revision=1", nil, http.StatusBadRequest, "body"},
+		{"too large", path + "?revision=1", make([]byte, store.MaxEditableBytes+1), http.StatusRequestEntityTooLarge, "body"},
+		{"pending attachment", pending.URL + "/content?revision=1", []byte("x"), http.StatusNotFound, ""},
+		{"unknown attachment", "/api/attachments/missing/content?revision=1", []byte("x"), http.StatusNotFound, ""},
+	}
+	for _, test := range cases {
+		response := a.putContent(test.path, a.agent, test.body)
+		if response.Code != test.status {
+			t.Errorf("%s: status %d, want %d: %s", test.name, response.Code, test.status, response.Body)
+			continue
+		}
+		if test.status == http.StatusBadRequest {
+			wantField(t, response, test.field)
+		}
+	}
+
+	wantStatus(t, a.request(http.MethodGet, pending.URL+"/content", a.member, nil), http.StatusNotFound)
+	wantStatus(t, a.putContent(path+"?revision=1", "", []byte("x")), http.StatusUnauthorized)
+	wantStatus(t, a.request(http.MethodGet, path, "", nil), http.StatusUnauthorized)
+
+	response := a.request(http.MethodGet, path, a.member, nil)
+	if response.Body.String() != "hello" || response.Header().Get("ETag") != `"1"` {
+		t.Fatalf("refused requests changed the file: %q", response.Body)
+	}
+}
+
+func TestAttachmentContentReadRefusesLargeFiles(t *testing.T) {
+	a := newAPITeam(t)
+	issue := a.project()
+	begun := a.begin(issue.Key, a.agent, "big.bin", "application/octet-stream", store.MaxEditableBytes+1)
+	a.objects.PutSize(begun.Attachment.ID, []byte("head"), store.MaxEditableBytes+1)
+	a.call(http.MethodPost, "/api/attachments/"+begun.Attachment.ID+"/complete", a.agent, nil, http.StatusOK, nil)
+
+	wantStatus(t, a.request(http.MethodGet, begun.Attachment.URL+"/content", a.member, nil), http.StatusRequestEntityTooLarge)
 }

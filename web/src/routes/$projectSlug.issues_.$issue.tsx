@@ -5,7 +5,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Discussion } from "../components/discussion";
 import { EventLine } from "../components/event-line";
 import { Icon, type IconName } from "../components/icon";
-import { AttachmentsPanel } from "../components/attachments-panel";
+import { AttachmentsTab } from "../components/attachments-tab";
 import { IssuePlan } from "../components/issue-plan";
 import { IssuePrioritySelect } from "../components/issue-priority-select";
 import { IssueTextField } from "../components/issue-text-field";
@@ -64,6 +64,7 @@ export const Route = createFileRoute("/$projectSlug/issues_/$issue")({
 const tabs: { id: IssueTab; label: string; icon: IconName }[] = [
   { id: "plan", label: "Plan", icon: "file-text" },
   { id: "subissues", label: "Subissues", icon: "square-check" },
+  { id: "attachments", label: "Attachments", icon: "paperclip" },
   { id: "rounds", label: "Review rounds", icon: "list-todo" },
   { id: "findings", label: "Findings", icon: "list-filter" },
   { id: "activity", label: "Activity", icon: "activity" },
@@ -116,10 +117,14 @@ function IssueDetail({ issue }: IssueDetailProps) {
   const subissuesQueryResult = useQuery(subissuesQuery(issue.key));
   const roundsQueryResult = useQuery(issueReviewRoundsQuery(issue.key));
   const findingsQueryResult = useQuery(issueFindingsQuery(issue.key));
+  const attachmentsQueryResult = useQuery(issueAttachmentsQuery(issue.key));
   const activity = useQuery({ ...issueEventsQuery(issue.key), enabled: tab === "activity" });
   const subissues = subissuesQueryResult.data ?? [];
   const rounds = roundsQueryResult.data ?? [];
   const findings = findingsQueryResult.data ?? [];
+  const attachments = attachmentsQueryResult.data ?? [];
+  // Comments and an opened file fill the window and scroll inside it.
+  const fullHeight = tab === "comments" || (tab === "attachments" && !!search.file);
 
   const switchTab = (nextTab: IssueTab) => {
     if (nextTab === tab) return;
@@ -193,10 +198,10 @@ function IssueDetail({ issue }: IssueDetailProps) {
 
   return (
     <div
-      className={`grid grid-cols-[minmax(0,1fr)_440px] max-[1100px]:grid-cols-[minmax(0,1fr)_360px] max-[700px]:block [&_.issue-icon-approach]:text-[#b28aff] [&_.issue-icon-branch]:text-[#b28aff] [&_.issue-icon-checklist]:text-[#61c99d] [&_.issue-icon-comments]:text-[#7bbdcf] [&_.issue-icon-goal]:text-[#7c9dff] [&_.issue-icon-pull-request]:text-[#7fcd9c] [&_.issue-icon-review]:text-[#a38af1] [&_.issue-icon-warning]:text-[#e8ae62] ${tab === "comments" ? "h-dvh grid-rows-[minmax(0,1fr)] overflow-hidden max-[700px]:h-auto max-[700px]:overflow-visible" : "min-h-screen"}`}
+      className={`grid grid-cols-[minmax(0,1fr)_440px] max-[1100px]:grid-cols-[minmax(0,1fr)_360px] max-[700px]:block [&_.issue-icon-approach]:text-[#b28aff] [&_.issue-icon-branch]:text-[#b28aff] [&_.issue-icon-checklist]:text-[#61c99d] [&_.issue-icon-comments]:text-[#7bbdcf] [&_.issue-icon-goal]:text-[#7c9dff] [&_.issue-icon-pull-request]:text-[#7fcd9c] [&_.issue-icon-review]:text-[#a38af1] [&_.issue-icon-warning]:text-[#e8ae62] ${fullHeight ? "h-dvh grid-rows-[minmax(0,1fr)] overflow-hidden max-[700px]:h-auto max-[700px]:overflow-visible" : "min-h-screen"}`}
     >
       <div
-        className={`px-[32px] pt-[27px] pb-0 max-[700px]:px-[20px] max-[700px]:py-[24px] ${tab === "comments" ? "flex min-h-0 flex-col" : tab === "findings" || tab === "rounds" ? "flex flex-col" : ""}`}
+        className={`@container px-[32px] pt-[27px] pb-0 max-[700px]:px-[20px] max-[700px]:py-[24px] ${fullHeight ? "flex min-h-0 flex-col" : tab === "findings" || tab === "rounds" ? "flex flex-col" : ""}`}
       >
         <h1>
           <IssueTextField
@@ -224,7 +229,7 @@ function IssueDetail({ issue }: IssueDetailProps) {
             {issue.comment_count} {issue.comment_count === 1 ? "comment" : "comments"}
           </span>
         </div>
-        <Tabs className="mt-[27px] overflow-x-auto border-b border-b-[#252a32] [&>a.selected]:after:hidden">
+        <Tabs className="mt-[27px] overflow-x-auto border-b border-b-[#252a32] @max-[900px]:gap-[18px]! [&>a.selected]:after:hidden @max-[900px]:[&>a>svg]:hidden">
           {tabs.map(({ id, label, icon }) => (
             <Link
               key={id}
@@ -259,6 +264,11 @@ function IssueDetail({ issue }: IssueDetailProps) {
                   {subissues.length}
                 </span>
               )}
+              {id === "attachments" && (
+                <span className="count rounded-[5px] bg-[#262b34] px-2 py-[3px] text-[12px] text-[#dce2ec]">
+                  {attachments.length}
+                </span>
+              )}
               {id === "rounds" && (
                 <span className="count rounded-[5px] bg-[#262b34] px-2 py-[3px] text-[12px] text-[#dce2ec]">
                   {rounds.length}
@@ -268,13 +278,22 @@ function IssueDetail({ issue }: IssueDetailProps) {
           ))}
         </Tabs>
         <div
-          className={`[view-transition-name:issue-tab-content] ${tab === "comments" ? "flex min-h-0 flex-1 flex-col" : tab === "findings" || tab === "rounds" ? "flex flex-1 flex-col" : "flow-root"}`}
+          className={`[view-transition-name:issue-tab-content] ${fullHeight ? "flex min-h-0 flex-1 flex-col" : tab === "findings" || tab === "rounds" ? "flex flex-1 flex-col" : "flow-root"}`}
         >
           {tab === "plan" && (
             <>
               <IssuePlan key={issue.id} issue={issue} />
-              <AttachmentsPanel key={`attachments-${issue.id}`} scope={{ issueKey: issue.key }} />
             </>
+          )}
+          {tab === "attachments" && (
+            <AttachmentsTab
+              key={issue.id}
+              issueKey={issue.key}
+              fileId={search.file}
+              onOpen={(file) => {
+                void navigate({ search: { tab: "attachments", file } });
+              }}
+            />
           )}
           {tab === "subissues" && (
             <SubissueList

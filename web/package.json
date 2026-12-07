@@ -27,7 +27,11 @@
     "@tiptap/react": "3.32.2",
     "@tiptap/starter-kit": "3.32.2",
     "date-fns": "4.4.0",
+    "docx": "9.16.2",
+    "dompurify": "3.5.1",
     "lucide-react": "0.468.0",
+    "mammoth": "1.13.1",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

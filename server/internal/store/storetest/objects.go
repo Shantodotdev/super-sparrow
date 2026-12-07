@@ -2,8 +2,10 @@
 package storetest
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"io"
 	"sync"
 	"time"
 
@@ -77,6 +79,32 @@ func (o *Objects) GetPrefix(_ context.Context, key string, limit int64) ([]byte,
 		data = data[:limit]
 	}
 	return append([]byte(nil), data...), nil
+}
+
+func (o *Objects) Get(_ context.Context, key string) (io.ReadCloser, error) {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	data, ok := o.data[key]
+	if !ok {
+		return nil, fmt.Errorf("download %s: %w", key, r2.ErrNotFound)
+	}
+	return io.NopCloser(bytes.NewReader(data)), nil
+}
+
+func (o *Objects) PutBytes(_ context.Context, key string, data []byte) error {
+	o.Put(key, data)
+	return nil
+}
+
+// Keys returns the key of every object in the bucket.
+func (o *Objects) Keys() []string {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	keys := make([]string, 0, len(o.data))
+	for key := range o.data {
+		keys = append(keys, key)
+	}
+	return keys
 }
 
 func (o *Objects) Delete(_ context.Context, key string) error {

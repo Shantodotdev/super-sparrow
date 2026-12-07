@@ -12,13 +12,15 @@ export type IssuesSearch = {
   new?: true;
 };
 
-export type IssueTab = "plan" | "subissues" | "findings" | "rounds" | "activity" | "comments";
+export type IssueTab =
+  "plan" | "subissues" | "attachments" | "findings" | "rounds" | "activity" | "comments";
 
 export type IssueSearch = {
   tab?: Exclude<IssueTab, "plan">;
   round?: number;
   finding?: string;
   findingStatus?: "all";
+  file?: string;
 };
 
 /** The finding selected on a review round page, by its label such as R2. */
@@ -56,6 +58,7 @@ export function validateIssueSearch(search: Record<string, unknown>): IssueSearc
   return {
     tab:
       search.tab === "subissues" ||
+      search.tab === "attachments" ||
       search.tab === "findings" ||
       search.tab === "rounds" ||
       search.tab === "activity" ||
@@ -65,6 +68,7 @@ export function validateIssueSearch(search: Record<string, unknown>): IssueSearc
     round: reviewTab && Number.isSafeInteger(round) && round > 0 ? round : undefined,
     finding: reviewTab ? text(search.finding) : undefined,
     findingStatus: search.tab === "findings" && search.findingStatus === "all" ? "all" : undefined,
+    file: search.tab === "attachments" ? text(search.file) : undefined,
   };
 }
 

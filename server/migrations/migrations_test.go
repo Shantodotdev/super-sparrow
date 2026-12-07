@@ -493,3 +493,41 @@ func TestGitHubMigrationRebuildsEventsWithoutLosingHistory(t *testing.T) {
 		}
 	}
 }
+
+func TestAttachmentRevisionMigrationKeepsAttachmentsAtRevisionOne(t *testing.T) {
+	ctx := context.Background()
+	db, err := database.Open(ctx, filepath.Join(t.TempDir(), "test.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	if err := database.Migrate(ctx, db, upTo(t, "0027")); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = db.Exec(`
+		INSERT INTO projects (id, key, name, slug, created_at, updated_at)
+		VALUES ('project', 'WP', 'Project', 'project', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z');
+		INSERT INTO issues (id, project_id, number, title, plan, status, created_by_actor_id, created_at, updated_at)
+		SELECT 'issue', 'project', 1, 'Issue', '', 'todo', id, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'
+		FROM actors WHERE kind = 'system';
+		INSERT INTO attachments (id, project_id, issue_id, filename, content_type, byte_size, uploaded_at, created_by_actor_id, created_at, updated_at)
+		SELECT 'attachment', 'project', 'issue', 'a.txt', 'text/plain', 5, '2026-01-01T00:00:00.000Z', id, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z'
+		FROM actors WHERE kind = 'system';`)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if err := database.Migrate(ctx, db, migrations.Files); err != nil {
+		t.Fatal(err)
+	}
+
+	var revision int
+	var objectKey *string
+	if err := db.QueryRow(`SELECT revision, object_key FROM attachments WHERE id = 'attachment'`).Scan(&revision, &objectKey); err != nil {
+		t.Fatal(err)
+	}
+	if revision != 1 || objectKey != nil {
+		t.Fatalf("revision %d, object key %v; want 1 and NULL", revision, objectKey)
+	}
+}
