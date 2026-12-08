@@ -234,11 +234,15 @@ The webhook marks an issue done when its pull request merges. It finds the issue
 
 1. Set `GITHUB_WEBHOOK_SECRET` to a random string of at least 20 characters, such as the output of `openssl rand -hex 32`.
 2. In GitHub, open **Settings → Developer settings → GitHub Apps → New GitHub App** (an organization's settings for an organization's repositories). Set the webhook URL to `https://sparrow.example.com/api/webhooks/github` and the same secret.
-3. Give it read-only repository permissions for **Pull requests**, **Checks**, **Commit statuses**, **Contents**, **Issues**, and **Metadata**, and subscribe to **Pull request**, **Pull request review**, **Pull request review comment**, **Issue comment**, **Check suite**, **Check run**, and **Status**. Installation events are sent to every App.
+3. Give it read-only repository permissions for **Pull requests**, **Checks**, **Commit statuses**, **Contents**, **Issues**, and **Metadata**, and subscribe to **Pull request**, **Pull request review**, **Pull request review comment**, **Pull request review thread**, **Issue comment**, **Check suite**, **Check run**, and **Status**. Installation events are sent to every App.
 4. Generate a private key. Set `GITHUB_APP_ID` to the App ID, `GITHUB_APP_SLUG` to the name in the App's URL (`github.com/apps/<slug>`), and `GITHUB_APP_PRIVATE_KEY` to the key file's contents. Newlines may be written as `\n`, which Doppler and `.env` files need for a one-line value. The three settings go together.
 5. Install the App on the repositories Sparrow should see. In **Settings → GitHub**, choose **Refresh from GitHub** if a repository is missing, then link each repository to a project. Linking loads its 50 most recently updated pull requests.
 
 To move an App from a development tunnel to production, change its webhook URL in the App's settings; the ID, key, and secret stay the same.
+
+### Reviewing pull requests
+
+Pull requests open in the in-app reviewer, which reads through the App. To comment, resolve threads, or merge from the desktop app, install the [GitHub CLI](https://cli.github.com/), run `gh auth login` as the GitHub account set in your Super Sparrow profile, and keep `gh` on the `PATH` the desktop app starts with. The reviewer refuses to post when `gh` is signed in as a different account.
 
 ### Discord pull request news
 
