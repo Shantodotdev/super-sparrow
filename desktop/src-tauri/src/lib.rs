@@ -5,6 +5,7 @@
 mod capture;
 mod cli_login;
 mod dropped_files;
+mod gh_cli;
 mod server_url;
 mod settings;
 mod shortcut;
@@ -80,6 +81,7 @@ pub fn run() {
             MacosLauncher::LaunchAgent,
             Some(vec![HIDDEN_ARGUMENT]),
         ))
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
@@ -111,6 +113,15 @@ pub fn run() {
             capture::end_capture,
             dropped_files::dropped_files,
             dropped_files::read_dropped_file,
+            gh_cli::gh_status,
+            gh_cli::gh_pr_comment,
+            gh_cli::gh_pr_line_comment,
+            gh_cli::gh_pr_reply,
+            gh_cli::gh_comment_edit,
+            gh_cli::gh_comment_delete,
+            gh_cli::gh_thread_resolve,
+            gh_cli::gh_pr_merge,
+            gh_cli::gh_pr_set_state,
         ])
         .setup(|app| {
             let handle = app.handle().clone();
@@ -344,7 +355,16 @@ fn connect(app: &AppHandle, server: url::Url, show: bool) -> tauri::Result<()> {
             .permission("allow-capture-screen")
             .permission("allow-end-capture")
             .permission("allow-dropped-files")
-            .permission("allow-read-dropped-file"),
+            .permission("allow-read-dropped-file")
+            .permission("allow-gh-status")
+            .permission("allow-gh-pr-comment")
+            .permission("allow-gh-pr-line-comment")
+            .permission("allow-gh-pr-reply")
+            .permission("allow-gh-comment-edit")
+            .permission("allow-gh-comment-delete")
+            .permission("allow-gh-thread-resolve")
+            .permission("allow-gh-pr-merge")
+            .permission("allow-gh-pr-set-state"),
     )?;
     let revealed = Arc::new(AtomicBool::new(!show));
     let on_load_revealed = Arc::clone(&revealed);

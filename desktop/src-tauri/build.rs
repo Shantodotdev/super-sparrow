@@ -21,6 +21,15 @@ fn main() {
             "end_capture",
             "dropped_files",
             "read_dropped_file",
+            "gh_status",
+            "gh_pr_comment",
+            "gh_pr_line_comment",
+            "gh_pr_reply",
+            "gh_comment_edit",
+            "gh_comment_delete",
+            "gh_thread_resolve",
+            "gh_pr_merge",
+            "gh_pr_set_state",
         ]),
     ))
     .expect("build the desktop app");
