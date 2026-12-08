@@ -1,6 +1,9 @@
 import type { Attachment } from "../../lib/types";
 
-/** An image, video, or audio file, played by the browser straight from the attachment's address. */
+/**
+ * An image, video, or audio file, played by the browser straight from the attachment's address.
+ * Images and videos are scaled down to fit the viewer, so a video's controls are always in view.
+ */
 export function MediaBody({
   attachment,
   format,
@@ -10,11 +13,11 @@ export function MediaBody({
 }) {
   if (format === "image") {
     return (
-      <div className="grid min-h-full place-items-center p-4">
+      <div className="flex h-full min-h-60 items-center justify-center p-4">
         <img
           src={attachment.url}
           alt={attachment.filename}
-          className="max-h-full max-w-full rounded-md object-contain"
+          className="max-h-full min-h-0 max-w-full rounded-md object-contain"
         />
       </div>
     );
@@ -22,12 +25,12 @@ export function MediaBody({
 
   if (format === "video") {
     return (
-      <div className="grid min-h-full place-items-center p-4">
+      <div className="flex h-full min-h-60 items-center justify-center p-4">
         <video
           src={attachment.url}
           controls
           preload="metadata"
-          className="max-h-full max-w-full rounded-md"
+          className="max-h-full min-h-0 max-w-full rounded-md bg-black object-contain"
         />
       </div>
     );
