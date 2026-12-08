@@ -234,3 +234,84 @@
     animation: none;
   }
 }
+
+/* Pull request diff syntax tokens */
+.tok.comment,
+.tok.prolog,
+.tok.doctype,
+.tok.cdata {
+  color: #6b7686;
+  font-style: italic;
+}
+
+.tok.keyword,
+.tok.atrule,
+.tok.important {
+  color: #c792ea;
+}
+
+.tok.important {
+  font-weight: 600;
+}
+
+.tok.string,
+.tok.char,
+.tok.attr-value,
+.tok.inserted {
+  color: #a5d6a7;
+}
+
+.tok.number,
+.tok.boolean,
+.tok.constant,
+.tok.symbol {
+  color: #f2a572;
+}
+
+.tok.function,
+.tok.builtin {
+  color: #82aaff;
+}
+
+.tok.class-name,
+.tok.maybe-class-name {
+  color: #ffd479;
+}
+
+.tok.operator,
+.tok.entity,
+.tok.url {
+  color: #89ddff;
+}
+
+.tok.punctuation {
+  color: #9aa7b8;
+}
+
+.tok.property,
+.tok.variable,
+.tok.parameter {
+  color: #d7dfeb;
+}
+
+.tok.tag,
+.tok.selector,
+.tok.deleted {
+  color: #f07178;
+}
+
+.tok.attr-name {
+  color: #ffcb6b;
+}
+
+.tok.regex {
+  color: #7fdbca;
+}
+
+.tok-changed-add {
+  background-color: #2ea04366;
+}
+
+.tok-changed-del {
+  background-color: #f8514966;
+}

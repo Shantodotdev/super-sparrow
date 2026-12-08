@@ -16,6 +16,7 @@
     "@tanstack/react-query": "5.105.0",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-start": "1.169.4",
+    "@tanstack/react-virtual": "3.14.32",
     "@tiptap/core": "3.32.2",
     "@tiptap/extension-image": "3.32.2",
     "@tiptap/extension-placeholder": "3.32.2",
@@ -27,13 +28,15 @@
     "@tiptap/react": "3.32.2",
     "@tiptap/starter-kit": "3.32.2",
     "date-fns": "4.4.0",
+    "diff": "9.0.0",
     "docx": "9.16.2",
     "dompurify": "3.5.1",
     "lucide-react": "0.468.0",
     "mammoth": "1.13.1",
     "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "refractor": "5.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "4.3.3",
