@@ -46,7 +46,7 @@ func TestReviewRoundsAndFindingsAreNumbered(t *testing.T) {
 	if r.round.Number != 1 || r.finding.Label() != "R1" || second.Label() != "R2" {
 		t.Errorf("round %d, findings %s and %s", r.round.Number, r.finding.Label(), second.Label())
 	}
-	if r.finding.FoundByActorID != tm.agent.ActorID {
+	if r.finding.FoundByActorID != tm.agent.ActorID || r.finding.IssueKey != r.issue.Key() {
 		t.Errorf("finding %+v", r.finding)
 	}
 

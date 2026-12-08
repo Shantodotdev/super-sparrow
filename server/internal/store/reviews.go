@@ -267,10 +267,17 @@ func (s *Store) AddFinding(ctx context.Context, by Caller, input NewFinding) (Fi
 		if err != nil {
 			return err
 		}
-		return w.event(projectID, TargetFinding, finding.ID, "finding.added", map[string]any{
+		err = w.event(projectID, TargetFinding, finding.ID, "finding.added", map[string]any{
 			"issue_id": round.IssueID, "round": round.Number, "number": finding.Number,
 			"severity": finding.Severity, "title": finding.Title,
 		})
+		if err != nil {
+			return err
+		}
+
+		// Read it back so the response carries the derived fields, such as the issue key.
+		finding, err = getFinding(w.ctx, w.tx, `f.id = ?`, finding.ID)
+		return err
 	})
 
 	return finding, err
