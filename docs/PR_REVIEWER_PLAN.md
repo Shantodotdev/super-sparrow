@@ -236,7 +236,7 @@ A `useSyncExternalStore` store for short-lived interaction state only. Server da
 
 ### 7.6 Keyboard shortcuts
 
-Shortcuts are defined in `server/internal/keyboard/definitions.json`, so people can rebind them in Settings, and are active only on the PR page, the way the issue page's tab shortcuts are scoped. `Mod+K` stays the global command palette and `C` stays "new issue" outside the PR page.
+Shortcuts are defined in `server/internal/keyboard/definitions.json` in a "Pull request page" group, so people can rebind them in Settings, and they may share keys with the issue list and issue page because those pages are never open together. `Mod+K` stays the global command palette and `C` stays "new issue", so commenting uses `R`.
 
 | Key         | Action                                       |
 | ----------- | -------------------------------------------- |
@@ -245,7 +245,7 @@ Shortcuts are defined in `server/internal/keyboard/definitions.json`, so people 
 | `N` / `P`   | Next / previous hunk                         |
 | `]` / `[`   | Next / previous thread or finding            |
 | `V`         | Mark file viewed and go to the next unviewed |
-| `C`         | Comment on the focused line or selection     |
+| `R`         | Comment on the focused line or selection     |
 | `X`         | Switch unified / split                       |
 | `T`         | File finder (GitHub's key for it)            |
 | `Mod+Enter` | Post the comment                             |

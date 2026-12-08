@@ -116,8 +116,11 @@ func Validate(overrides map[string]string) error {
 // exclusivePages reports whether two groups belong to pages that are never open together, so
 // their actions may share a key.
 func exclusivePages(left, right string) bool {
-	return left == "Issue list" && right == "Issue page" || left == "Issue page" && right == "Issue list"
+	return left != right && pageGroups[left] && pageGroups[right]
 }
+
+// pageGroups are the shortcut groups that act on one page only.
+var pageGroups = map[string]bool{"Issue list": true, "Issue page": true, "Pull request page": true}
 
 func expandMod(binding string) []string {
 	if !strings.Contains(binding, "Mod+") {

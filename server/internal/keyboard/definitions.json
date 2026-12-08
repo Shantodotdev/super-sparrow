@@ -118,6 +118,66 @@
     "group": "Issue page",
     "binding": "E"
   },
+  "prNextFile": {
+    "label": "Next file",
+    "group": "Pull request page",
+    "binding": "J"
+  },
+  "prPreviousFile": {
+    "label": "Previous file",
+    "group": "Pull request page",
+    "binding": "K"
+  },
+  "prNextLine": {
+    "label": "Next line",
+    "group": "Pull request page",
+    "binding": "ArrowDown"
+  },
+  "prPreviousLine": {
+    "label": "Previous line",
+    "group": "Pull request page",
+    "binding": "ArrowUp"
+  },
+  "prNextHunk": {
+    "label": "Next change",
+    "group": "Pull request page",
+    "binding": "N"
+  },
+  "prPreviousHunk": {
+    "label": "Previous change",
+    "group": "Pull request page",
+    "binding": "P"
+  },
+  "prNextThread": {
+    "label": "Next comment or finding",
+    "group": "Pull request page",
+    "binding": "BracketRight"
+  },
+  "prPreviousThread": {
+    "label": "Previous comment or finding",
+    "group": "Pull request page",
+    "binding": "BracketLeft"
+  },
+  "prToggleViewed": {
+    "label": "Mark file viewed and go to the next",
+    "group": "Pull request page",
+    "binding": "V"
+  },
+  "prComment": {
+    "label": "Comment on the focused line",
+    "group": "Pull request page",
+    "binding": "R"
+  },
+  "prToggleSplit": {
+    "label": "Switch unified and split diff",
+    "group": "Pull request page",
+    "binding": "X"
+  },
+  "prFileFinder": {
+    "label": "Find a changed file",
+    "group": "Pull request page",
+    "binding": "T"
+  },
   "findingFix": {
     "label": "Decide Fix",
     "group": "Findings",
