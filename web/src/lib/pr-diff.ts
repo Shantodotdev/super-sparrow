@@ -52,6 +52,7 @@ export type Gap = {
 
 const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 const MAX_INTRA_LINE_CHARS = 500;
+const FULL_DIFF_TIMEOUT_MS = 1500;
 const MIN_INTRA_LINE_SIMILARITY = 0.4;
 
 const LANGUAGE_BY_EXTENSION: Record<string, string> = {
@@ -242,7 +243,13 @@ export function diffFromContents(oldText: string, newText: string, context = 3):
     return [];
   }
 
-  const patch = structuredPatch("a", "b", oldText, newText, undefined, undefined, { context });
+  // Myers diff grows with the number of edits, so a file rewritten almost entirely would stall a
+  // worker for minutes; past the time limit, the changed middle is shown as one replacement.
+  const patch = structuredPatch("a", "b", oldText, newText, undefined, undefined, {
+    context,
+    timeout: FULL_DIFF_TIMEOUT_MS,
+  });
+  if (!patch) return [replacementHunk(splitLines(oldText), splitLines(newText), context)];
 
   return patch.hunks.map((hunk) => {
     const header = `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`;
@@ -256,6 +263,48 @@ export function diffFromContents(oldText: string, newText: string, context = 3):
       hunk.lines,
     );
   });
+}
+
+/**
+ * One hunk that keeps the lines both versions share at the start and end, and shows everything
+ * between them as removed and then added. Linear in the file size.
+ */
+function replacementHunk(oldLines: string[], newLines: string[], context: number): Hunk {
+  let prefix = 0;
+  while (
+    prefix < oldLines.length &&
+    prefix < newLines.length &&
+    oldLines[prefix] === newLines[prefix]
+  ) {
+    prefix++;
+  }
+  let suffix = 0;
+  while (
+    suffix < oldLines.length - prefix &&
+    suffix < newLines.length - prefix &&
+    oldLines[oldLines.length - 1 - suffix] === newLines[newLines.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+
+  const before = Math.min(context, prefix);
+  const after = Math.min(context, suffix);
+  const start = prefix - before;
+  const removed = oldLines.slice(prefix, oldLines.length - suffix);
+  const added = newLines.slice(prefix, newLines.length - suffix);
+  const lines = [
+    ...oldLines.slice(start, prefix).map((line) => ` ${line}`),
+    ...removed.map((line) => `-${line}`),
+    ...added.map((line) => `+${line}`),
+    ...oldLines
+      .slice(oldLines.length - suffix, oldLines.length - suffix + after)
+      .map((line) => ` ${line}`),
+  ];
+  const oldCount = before + removed.length + after;
+  const newCount = before + added.length + after;
+  const header = `@@ -${start + 1},${oldCount} +${start + 1},${newCount} @@`;
+
+  return buildHunk(header, start + 1, oldCount, start + 1, newCount, lines);
 }
 
 /** Rebuilds a line's tokens as plain segments, flagging the given character ranges as changed. */

@@ -212,3 +212,28 @@ describe("languageForPath", () => {
     expect(languageForPath("a.unknownext")).toBeNull();
   });
 });
+
+describe("diffFromContents on a near-total rewrite", () => {
+  test("falls back to one replacement hunk instead of stalling", () => {
+    const oldText = Array.from({ length: 6000 }, (_, i) => `row ${i} value ${i * 7}`).join("\n");
+    const newText = [
+      "header",
+      ...Array.from({ length: 36000 }, (_, i) => `row ${i} value ${i * 7} updated`),
+    ].join("\n");
+
+    const started = performance.now();
+    const hunks = diffFromContents(`same\n${oldText}\nend\n`, `same\n${newText}\nend\n`);
+    expect(performance.now() - started).toBeLessThan(5000);
+
+    const lines = hunks.flatMap((hunk) => hunk.lines);
+    expect(lines.filter((line) => line.kind === "del")).toHaveLength(6000);
+    expect(lines.filter((line) => line.kind === "add")).toHaveLength(36001);
+    expect(lines[0]).toMatchObject({ kind: "context", oldLine: 1, newLine: 1, text: "same" });
+    expect(lines.at(-1)).toMatchObject({
+      kind: "context",
+      text: "end",
+      oldLine: 6002,
+      newLine: 36003,
+    });
+  });
+});

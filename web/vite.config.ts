@@ -1,6 +1,7 @@
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import react from "@vitejs/plugin-react";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { defineConfig, loadEnv } from "vite";
 
@@ -14,12 +15,25 @@ function requireSetting(env: Record<string, string>, name: string): string {
   return value;
 }
 
+/**
+ * The syntax highlighter decodes HTML entities through a package whose browser build reads
+ * `document`, which the diff workers do not have. Its plain build works everywhere.
+ */
+function entityDecoderWithoutDOM(): string {
+  const refractor = createRequire(import.meta.url).resolve("refractor");
+  const parseEntities = createRequire(refractor).resolve("parse-entities");
+  return createRequire(parseEntities).resolve("decode-named-character-reference");
+}
+
 export default defineConfig(({ command, mode, isPreview }) => {
   const plugins = [tailwindcss(), tanstackStart({ spa: { enabled: true } }), react()];
+  const resolveOptions = {
+    alias: [{ find: /^decode-named-character-reference$/, replacement: entityDecoderWithoutDOM() }],
+  };
 
   // A production build is static files the Go server serves, so it needs no settings. The build
   // also starts a preview server to render the SPA shell page, which needs none either.
-  if (command === "build" || isPreview) return { plugins };
+  if (command === "build" || isPreview) return { plugins, resolve: resolveOptions };
 
   const env = { ...loadEnv(mode, repositoryRoot, ""), ...process.env } as Record<string, string>;
   const port = Number(requireSetting(env, "WEB_PORT"));
@@ -27,6 +41,7 @@ export default defineConfig(({ command, mode, isPreview }) => {
 
   return {
     plugins,
+    resolve: resolveOptions,
     server: {
       host: "127.0.0.1",
       port,

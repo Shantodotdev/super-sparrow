@@ -38,7 +38,7 @@ import {
 } from "../../lib/pr-rows";
 import type { ReviewThread } from "../../lib/pull-request-review";
 import type { Finding } from "../../lib/types";
-import { fetchFileContent } from "../../queries/pull-request-review";
+import { fetchFileContent, pullRequestFileContentQuery } from "../../queries/pull-request-review";
 import { useShortcutKeys } from "../shortcuts";
 import { buttonClass, CommentBox } from "./comment-box";
 import { FindingNote } from "./finding-note";
@@ -216,10 +216,8 @@ function LoadedDiff({
   // Expanded context needs the file's text at head; the base text fills in deleted files.
   const wantsContext = !!expanded && Object.keys(expanded).length > 0;
   const newText = useQuery({
-    queryKey: ["pull-request-file", pullID, headSHA, file.path, projectKey],
-    queryFn: () => fetchFileContent(client, projectKey, pullID, headSHA, file.path),
+    ...pullRequestFileContentQuery(projectKey, pullID, headSHA, file.path),
     enabled: wantsContext && file.status !== "removed",
-    staleTime: Infinity,
   });
   const headText =
     newText.data && !newText.data.binary && !newText.data.too_large ? newText.data.content : null;
