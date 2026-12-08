@@ -39,8 +39,11 @@ func (s *Store) ListEvents(ctx context.Context, filter EventFilter) ([]Event, er
 		return nil, invalid("target_type", "is required with target_id")
 	}
 
-	where := []string{`sequence > ?`}
+	where := []string{`sequence > ?`, `kind NOT IN (` + strings.TrimSuffix(strings.Repeat("?, ", len(personalEventKinds)), ", ") + `)`}
 	args := []any{filter.AfterSequence}
+	for _, kind := range personalEventKinds {
+		args = append(args, kind)
+	}
 	for _, condition := range []struct {
 		column string
 		value  string

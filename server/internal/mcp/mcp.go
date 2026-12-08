@@ -62,6 +62,7 @@ type Server struct {
 	publicURL *url.URL
 	logger    *slog.Logger
 	version   string
+	threads   ReviewThreadReader
 	tools     []tool
 }
 

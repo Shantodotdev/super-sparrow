@@ -27,6 +27,7 @@ type Service struct {
 	notifier Notifier
 	logger   *slog.Logger
 	jobs     sync.WaitGroup
+	cache    *prCache
 }
 
 // NewService returns a service. app is nil when the GitHub App is not configured, in which case
@@ -39,7 +40,9 @@ func NewService(st *store.Store, app *App, notifier Notifier, logger *slog.Logge
 	case logger == nil:
 		return nil, errors.New("create GitHub service: the logger is required")
 	}
-	return &Service{store: st, app: app, notifier: notifier, logger: logger}, nil
+	s := &Service{store: st, app: app, notifier: notifier, logger: logger}
+	s.cache = newPRCache(time.Now, &s.jobs)
+	return s, nil
 }
 
 // Wait blocks until the background work the service started, such as notifications, has finished.
@@ -111,6 +114,8 @@ func (s *Service) HandleDelivery(ctx context.Context, event, deliveryID string, 
 		return s.pullRequestReview(ctx, deliveryID, body)
 	case "pull_request_review_comment":
 		return s.reviewComment(ctx, deliveryID, body)
+	case "pull_request_review_thread":
+		return s.reviewThread(ctx, deliveryID, body)
 	case "issue_comment":
 		return s.issueComment(ctx, deliveryID, body)
 	case "check_suite", "check_run", "status":

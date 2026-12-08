@@ -28,6 +28,8 @@ const APIURL = "https://api.github.com"
 const (
 	// maxResponseBytes bounds one API response.
 	maxResponseBytes = 8 << 20
+	// maxErrorBytes bounds how much of a failed answer is read for its message.
+	maxErrorBytes = 64 << 10
 	// tokenRefreshMargin is how long before expiry a cached installation token stops being used.
 	tokenRefreshMargin = time.Minute
 	jwtBackdate        = time.Minute
@@ -53,6 +55,9 @@ type installationToken struct {
 	value   string
 	expires time.Time
 }
+
+// ErrTooLarge means a GitHub answer was longer than the caller allows.
+var ErrTooLarge = errors.New("GitHub answer is too large")
 
 // APIError is a response from GitHub that was not a success.
 type APIError struct {
@@ -157,15 +162,15 @@ func (a *App) getAsApp(ctx context.Context, path string, dst any) error {
 	return a.do(ctx, http.MethodGet, path, jwt, dst)
 }
 
-// getAsInstallation sends a GET authenticated as an installation. A 401 means the cached token
-// was revoked early, so it fetches a fresh one and tries once more.
-func (a *App) getAsInstallation(ctx context.Context, installationID int64, path string, dst any) error {
+// asInstallation runs a request with an installation's token. A 401 means the cached token was
+// revoked early, so it fetches a fresh one and tries once more.
+func (a *App) asInstallation(ctx context.Context, installationID int64, request func(token string) error) error {
 	for attempt := 0; ; attempt++ {
 		token, err := a.installationToken(ctx, installationID)
 		if err != nil {
 			return err
 		}
-		err = a.do(ctx, http.MethodGet, path, token, dst)
+		err = request(token)
 
 		var apiErr *APIError
 		if attempt == 0 && errors.As(err, &apiErr) && apiErr.Status == http.StatusUnauthorized {
@@ -176,42 +181,53 @@ func (a *App) getAsInstallation(ctx context.Context, installationID int64, path 
 	}
 }
 
+// getAsInstallation sends a GET authenticated as an installation and decodes the JSON answer
+// into dst.
+func (a *App) getAsInstallation(ctx context.Context, installationID int64, path string, dst any) error {
+	return a.asInstallation(ctx, installationID, func(token string) error {
+		return a.do(ctx, http.MethodGet, path, token, dst)
+	})
+}
+
+// postAsInstallation sends a POST with a JSON body authenticated as an installation and decodes
+// the JSON answer into dst. It is how GraphQL queries are sent.
+func (a *App) postAsInstallation(ctx context.Context, installationID int64, path string, body, dst any) error {
+	encoded, err := json.Marshal(body)
+	if err != nil {
+		return fmt.Errorf("encode GitHub request %s %s: %w", http.MethodPost, path, err)
+	}
+	return a.asInstallation(ctx, installationID, func(token string) error {
+		answer, err := a.send(ctx, http.MethodPost, path, token, "application/vnd.github+json", encoded, maxResponseBytes)
+		if err != nil {
+			return err
+		}
+		return decodeAnswer(http.MethodPost, path, answer, dst)
+	})
+}
+
+// getRawAsInstallation reads a file's raw bytes authenticated as an installation. An answer
+// longer than maxBytes fails with ErrTooLarge.
+func (a *App) getRawAsInstallation(ctx context.Context, installationID int64, path string, maxBytes int) ([]byte, error) {
+	var content []byte
+	err := a.asInstallation(ctx, installationID, func(token string) error {
+		var err error
+		content, err = a.send(ctx, http.MethodGet, path, token, "application/vnd.github.raw+json", nil, maxBytes)
+		return err
+	})
+	return content, err
+}
+
 // do sends one request with the bearer credential and decodes a JSON answer into dst. Errors
 // carry the method, path, and GitHub's message, and never the credential.
 func (a *App) do(ctx context.Context, method, path, credential string, dst any) error {
-	request, err := http.NewRequestWithContext(ctx, method, a.baseURL+path, nil)
+	body, err := a.send(ctx, method, path, credential, "application/vnd.github+json", nil, maxResponseBytes)
 	if err != nil {
-		return fmt.Errorf("build GitHub request %s %s: %w", method, path, err)
+		return err
 	}
-	request.Header.Set("Accept", "application/vnd.github+json")
-	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	request.Header.Set("User-Agent", "super-sparrow")
-	request.Header.Set("Authorization", "Bearer "+credential)
+	return decodeAnswer(method, path, body, dst)
+}
 
-	response, err := a.client.Do(request)
-	if err != nil {
-		return fmt.Errorf("send GitHub request %s %s: %w", method, path, redactURLError(err))
-	}
-	defer response.Body.Close()
-
-	body, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
-	if err != nil {
-		return fmt.Errorf("read GitHub response %s %s: %w", method, path, err)
-	}
-	if len(body) > maxResponseBytes {
-		return fmt.Errorf("read GitHub response %s %s: more than %d bytes", method, path, maxResponseBytes)
-	}
-
-	if response.StatusCode < 200 || response.StatusCode > 299 {
-		var failure struct {
-			Message string `json:"message"`
-		}
-		if json.Unmarshal(body, &failure) != nil || failure.Message == "" {
-			failure.Message = http.StatusText(response.StatusCode)
-		}
-		return &APIError{Method: method, Path: path, Status: response.StatusCode, Message: failure.Message}
-	}
-
+func decodeAnswer(method, path string, body []byte, dst any) error {
 	if dst == nil {
 		return nil
 	}
@@ -219,6 +235,55 @@ func (a *App) do(ctx context.Context, method, path, credential string, dst any) 
 		return fmt.Errorf("decode GitHub response %s %s: %w", method, path, err)
 	}
 	return nil
+}
+
+// send sends one request and returns the body of a successful answer, which may be at most
+// maxBytes. A longer one fails with ErrTooLarge, and any other status with an APIError.
+func (a *App) send(ctx context.Context, method, path, credential, accept string, payload []byte, maxBytes int) ([]byte, error) {
+	var reader io.Reader
+	if payload != nil {
+		reader = bytes.NewReader(payload)
+	}
+	request, err := http.NewRequestWithContext(ctx, method, a.baseURL+path, reader)
+	if err != nil {
+		return nil, fmt.Errorf("build GitHub request %s %s: %w", method, path, err)
+	}
+	request.Header.Set("Accept", accept)
+	request.Header.Set("X-GitHub-Api-Version", "2022-11-28")
+	request.Header.Set("User-Agent", "super-sparrow")
+	request.Header.Set("Authorization", "Bearer "+credential)
+	if payload != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
+
+	response, err := a.client.Do(request)
+	if err != nil {
+		return nil, fmt.Errorf("send GitHub request %s %s: %w", method, path, redactURLError(err))
+	}
+	defer response.Body.Close()
+
+	if response.StatusCode < 200 || response.StatusCode > 299 {
+		failureBody, err := io.ReadAll(io.LimitReader(response.Body, maxErrorBytes))
+		if err != nil {
+			return nil, fmt.Errorf("read GitHub response %s %s: %w", method, path, err)
+		}
+		var failure struct {
+			Message string `json:"message"`
+		}
+		if json.Unmarshal(failureBody, &failure) != nil || failure.Message == "" {
+			failure.Message = http.StatusText(response.StatusCode)
+		}
+		return nil, &APIError{Method: method, Path: path, Status: response.StatusCode, Message: failure.Message}
+	}
+
+	body, err := io.ReadAll(io.LimitReader(response.Body, int64(maxBytes)+1))
+	if err != nil {
+		return nil, fmt.Errorf("read GitHub response %s %s: %w", method, path, err)
+	}
+	if len(body) > maxBytes {
+		return nil, fmt.Errorf("read GitHub response %s %s: more than %d bytes: %w", method, path, maxBytes, ErrTooLarge)
+	}
+	return body, nil
 }
 
 // redactURLError drops the request URL from a transport error, keeping the cause.

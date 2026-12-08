@@ -61,9 +61,11 @@ type reviewPayload struct {
 }
 
 type commentPayload struct {
+	ID      int64  `json:"id"`
 	User    *user  `json:"user"`
 	HTMLURL string `json:"html_url"`
 	Body    string `json:"body"`
+	Path    string `json:"path"`
 }
 
 // login returns the user's login, or "" for a deleted user.

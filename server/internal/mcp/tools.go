@@ -193,7 +193,7 @@ func (s *Server) toolList() []tool {
 			}),
 			run: bind((*Server).createIssue),
 		},
-	}, slices.Concat(s.extraTools(), s.labelTools(), s.attachmentTools(), s.workflowTools())...)
+	}, slices.Concat(s.extraTools(), s.labelTools(), s.attachmentTools(), s.workflowTools(), s.pullRequestTools())...)
 }
 
 // Schemas, kept small so each tool's input reads clearly.

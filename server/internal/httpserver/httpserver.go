@@ -104,6 +104,9 @@ func New(opts Options) http.Handler {
 		cliDir:         opts.CLIDir,
 		mux:            http.NewServeMux(),
 	}
+	if opts.GitHub != nil {
+		s.mcp.UseGitHub(opts.GitHub)
+	}
 	// Over HTTPS the __Host- prefix makes browsers refuse the cookie from any other host or path.
 	if s.secureCookie {
 		s.cookieName = "__Host-sparrow_session"
@@ -159,6 +162,11 @@ func New(opts Options) http.Handler {
 	s.route("PATCH /api/projects/{key}", humanOnly, s.renameProject)
 	s.route("DELETE /api/projects/{key}", ownerOnly, s.deleteProject)
 	s.route("GET /api/projects/{key}/pull-requests", signedIn, s.listPullRequests)
+	s.route("GET /api/projects/{key}/pull-requests/{id}", signedIn, s.getPullRequest)
+	s.route("GET /api/projects/{key}/pull-requests/{id}/files", signedIn, s.listPullRequestFiles)
+	s.route("GET /api/projects/{key}/pull-requests/{id}/file-content", signedIn, s.getPullRequestFileContent)
+	s.route("PUT /api/projects/{key}/pull-requests/{id}/viewed-files", humanOnly, s.setPullRequestFilesViewed)
+	s.route("POST /api/projects/{key}/pull-requests/{id}/refresh", signedIn, s.refreshPullRequest)
 	s.route("GET /api/projects/{key}/milestones", signedIn, s.listMilestones)
 	s.route("POST /api/projects/{key}/milestones", humanOnly, s.createMilestone)
 	s.route("PATCH /api/milestones/{id}", humanOnly, s.updateMilestone)

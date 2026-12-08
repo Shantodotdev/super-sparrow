@@ -342,7 +342,7 @@ func TestToolListStaysWithinItsBudget(t *testing.T) {
 		t.Fatal(err)
 	}
 	// About 6k tokens at four bytes each. Raise it only for a tool that earns the space.
-	if len(raw) > 24000 {
+	if len(raw) > 24500 {
 		t.Errorf("tools/list is %d bytes", len(raw))
 	}
 	for _, description := range f.server.toolDescriptions() {

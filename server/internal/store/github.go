@@ -599,6 +599,9 @@ func pullRequestEvent(w *writeTx, pr GitHubPullRequest, kind, sender string, ext
 	if pr.IssueID != "" {
 		payload["issue_id"] = pr.IssueID
 	}
+	if pr.HeadSHA != "" {
+		payload["head_sha"] = pr.HeadSHA
+	}
 	for key, value := range extra {
 		payload[key] = value
 	}

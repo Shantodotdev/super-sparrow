@@ -50,6 +50,17 @@ type fakeGitHub struct {
 	requests []string
 	tokens   int
 	badToken string
+	// graphql answers a POST /graphql with the query and its variables.
+	graphql func(query string, variables map[string]any) any
+}
+
+// rawAnswer is a route's answer sent as it is instead of as JSON.
+type rawAnswer []byte
+
+// failureAnswer is a route's answer with a status other than 200.
+type failureAnswer struct {
+	status  int
+	message string
 }
 
 func newFakeGitHub(t *testing.T, key *rsa.PrivateKey, now func() time.Time) *fakeGitHub {
@@ -66,7 +77,9 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 
 	route := r.Method + " " + r.URL.RequestURI()
 	f.requests = append(f.requests, route)
-	if r.Header.Get("Accept") != "application/vnd.github+json" || r.Header.Get("X-GitHub-Api-Version") != "2022-11-28" || r.Header.Get("User-Agent") != "super-sparrow" {
+	body, _ := io.ReadAll(r.Body)
+	accept := r.Header.Get("Accept")
+	if (accept != "application/vnd.github+json" && accept != "application/vnd.github.raw+json") || r.Header.Get("X-GitHub-Api-Version") != "2022-11-28" || r.Header.Get("User-Agent") != "super-sparrow" {
 		http.Error(w, `{"message":"bad headers"}`, http.StatusBadRequest)
 		return
 	}
@@ -96,18 +109,52 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.Method == http.MethodPost && r.URL.Path == "/graphql" && f.graphql != nil {
+		var query struct {
+			Query     string         `json:"query"`
+			Variables map[string]any `json:"variables"`
+		}
+		if err := json.Unmarshal(body, &query); err != nil {
+			http.Error(w, `{"message":"bad query"}`, http.StatusBadRequest)
+			return
+		}
+		_ = json.NewEncoder(w).Encode(f.graphql(query.Query, query.Variables))
+		return
+	}
+
 	answer, ok := f.routes[route]
 	if !ok {
 		http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
 		return
 	}
-	_ = json.NewEncoder(w).Encode(answer)
+	switch answer := answer.(type) {
+	case rawAnswer:
+		_, _ = w.Write(answer)
+	case failureAnswer:
+		w.WriteHeader(answer.status)
+		_ = json.NewEncoder(w).Encode(map[string]string{"message": answer.message})
+	default:
+		_ = json.NewEncoder(w).Encode(answer)
+	}
 }
 
 func (f *fakeGitHub) set(route string, answer any) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.routes[route] = answer
+}
+
+// count returns how many requests started with the prefix, such as "POST /graphql".
+func (f *fakeGitHub) count(prefix string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, request := range f.requests {
+		if strings.HasPrefix(request, prefix) {
+			n++
+		}
+	}
+	return n
 }
 
 func (f *fakeGitHub) tokenRequests() int {
