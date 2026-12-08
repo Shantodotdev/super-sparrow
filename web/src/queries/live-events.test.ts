@@ -110,3 +110,18 @@ test("other events leave the github queries alone", () => {
   expect(cache.getQueryState(["github"])?.isInvalidated).toBe(false);
   cache.clear();
 });
+
+test("pull request events refresh only that pull request's review", () => {
+  const cache = client();
+  cache.setQueryData(["pull-request", 41, "SS"], { pull_request: {} });
+  cache.setQueryData(["pull-request", 42, "SS"], { pull_request: {} });
+  cache.setQueryData(["pull-request-files", 41, "abc", "SS"], { files: [] });
+
+  refreshLiveEvents(cache, [
+    { ...actorEvent("github.thread.resolved"), target_type: "pull_request", target_id: "41" },
+  ]);
+
+  expect(cache.getQueryState(["pull-request", 41, "SS"])?.isInvalidated).toBe(true);
+  expect(cache.getQueryState(["pull-request", 42, "SS"])?.isInvalidated).toBe(false);
+  expect(cache.getQueryState(["pull-request-files", 41, "abc", "SS"])?.isInvalidated).toBe(false);
+});

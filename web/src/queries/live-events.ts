@@ -109,6 +109,11 @@ export function refreshLiveEvents(client: QueryClient, events: ActivityEvent[]):
       if (resource === "pull-requests" || resource === "github" || resource === "github-accounts") {
         return githubChanged;
       }
+      if (resource === "pull-request") {
+        return events.some(
+          (event) => event.target_type === "pull_request" && event.target_id === String(key),
+        );
+      }
       if (resource === "keyboard-shortcuts") return affected.has("keyboard-shortcuts");
       if (resource === "attachments") {
         return typeof key === "string" && attachmentIssues.has(key.toUpperCase());

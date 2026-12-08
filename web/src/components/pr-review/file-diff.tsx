@@ -1,0 +1,837 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useVirtualizer } from "@tanstack/react-virtual";
+import { ChevronsDownUp, ChevronsUpDown, MessageSquarePlus } from "lucide-react";
+import {
+  contextLines,
+  skipGaps,
+  splitLines,
+  type DiffLine,
+  type Gap,
+  type PullRequestFile,
+  type Token,
+  type ViewedFile,
+} from "../../lib/pr-diff";
+import { parseFileDiff, prewarm } from "../../lib/pr-diff-pool";
+import { isNoisyFile } from "../../lib/pr-file-utils";
+import {
+  closeComposer,
+  draftKey,
+  expandGap,
+  openComposer,
+  openNoisyFile,
+  setDraft,
+  setFocusedRow,
+  clearDraft,
+  useReviewStore,
+  type Composer,
+  type ReviewStore,
+} from "../../lib/pr-review-store";
+import {
+  buildRows,
+  hunkRowIndexes,
+  lineRowIndexes,
+  noteRowIndexes,
+  rowTarget,
+  stepIndex,
+  type DiffRow,
+} from "../../lib/pr-rows";
+import type { ReviewThread } from "../../lib/pull-request-review";
+import type { Finding } from "../../lib/types";
+import { fetchFileContent } from "../../queries/pull-request-review";
+import { useShortcutKeys } from "../shortcuts";
+import { buttonClass, CommentBox } from "./comment-box";
+import { FindingNote } from "./finding-note";
+import { Thread } from "./thread";
+import type { GitHubWrites, WriteAccess } from "./use-github-writes";
+
+const EXPAND_STEP = 20;
+
+const rowHeights: Record<DiffRow["type"], number> = {
+  hunk: 30,
+  gap: 30,
+  line: 20,
+  split: 20,
+  threads: 140,
+  findings: 110,
+  composer: 170,
+};
+
+type Props = {
+  projectKey: string;
+  pullID: number;
+  file: PullRequestFile;
+  /** The file's neighbours in the tree, parsed ahead so moving between files is instant. */
+  neighbours: PullRequestFile[];
+  headSHA: string;
+  mergeBaseSHA: string;
+  threads: ReviewThread[];
+  findings: Finding[];
+  viewed: ViewedFile | undefined;
+  store: ReviewStore;
+  writes: GitHubWrites;
+  access: WriteAccess;
+  /** Whether keyboard shortcuts for lines apply, false while another view has the keyboard. */
+  active: boolean;
+};
+
+/**
+ * One file's diff as a virtual list: hunks, expandable context, GitHub threads, agent findings,
+ * and the comment composer, in unified or split layout. Owns the line cursor's shortcuts.
+ */
+export function FileDiff(props: Props) {
+  const { file, store } = props;
+  const opened = useReviewStore(store, (state) => state.openedNoisyFiles.has(file.path));
+
+  if (file.binary) {
+    return <Notice>Binary file — not shown. Download it from GitHub to inspect it.</Notice>;
+  }
+  if (file.status === "renamed" && !file.patch && !file.patch_missing) {
+    return <Notice>Renamed without changes.</Notice>;
+  }
+  if (isNoisyFile(file) && !opened) {
+    return (
+      <Notice>
+        <span>
+          This file is generated, a lockfile, or very large, so its diff is folded (
+          <span className="text-[#65dca4]">+{file.additions}</span>{" "}
+          <span className="text-[#f2a9ae]">−{file.deletions}</span>).
+        </span>
+        <button
+          type="button"
+          className={buttonClass}
+          onClick={() => openNoisyFile(store, file.path)}
+        >
+          Show diff
+        </button>
+      </Notice>
+    );
+  }
+  return <LoadedDiff {...props} />;
+}
+
+function Notice({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="m-4 flex flex-wrap items-center gap-3 rounded-lg border border-[#262b34] bg-[#101317] px-4 py-3 text-[13px] text-[#a2aec2]">
+      {children}
+    </div>
+  );
+}
+
+function LoadedDiff({
+  projectKey,
+  pullID,
+  file,
+  neighbours,
+  headSHA,
+  mergeBaseSHA,
+  threads,
+  findings,
+  viewed,
+  store,
+  writes,
+  access,
+  active,
+}: Props) {
+  const client = useQueryClient();
+  const diffMode = useReviewStore(store, (state) => state.diffMode);
+  const wrapLines = useReviewStore(store, (state) => state.wrapLines);
+  const hideWhitespace = useReviewStore(store, (state) => state.hideWhitespace);
+  const composer = useReviewStore(store, (state) => state.composer);
+  const focusedRow = useReviewStore(store, (state) => state.focusedRow);
+  const expanded = useReviewStore(store, (state) => state.expandedGaps[file.sha]);
+  const [sinceViewed, setSinceViewed] = useState(false);
+  const changedSinceViewed =
+    !!viewed && viewed.file_sha !== file.sha && viewed.head_sha !== headSHA;
+  const showingSinceViewed = sinceViewed && changedSinceViewed;
+  const oldPath = file.previous_path ?? file.path;
+
+  const readText = async (ref: string, path: string) => {
+    const content = await fetchFileContent(client, projectKey, pullID, ref, path);
+    if (content.too_large) throw new Error("This file is too large to show here.");
+    if (content.binary) throw new Error("This file is binary.");
+    return content.content;
+  };
+
+  // GitHub leaves out the patch of very large diffs, and "changes since viewed" compares two
+  // heads, so both rebuild the diff from the file's text on each side.
+  const diff = useQuery({
+    queryKey: [
+      "pr-diff",
+      pullID,
+      file.path,
+      file.sha,
+      hideWhitespace,
+      showingSinceViewed ? viewed!.head_sha : "",
+    ],
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+    queryFn: async () => {
+      if (showingSinceViewed) {
+        const [oldText, newText] = await Promise.all([
+          readText(viewed!.head_sha, file.path),
+          readText(headSHA, file.path),
+        ]);
+        return parseFileDiff({
+          key: `${viewed!.head_sha}..${file.sha}`,
+          path: file.path,
+          oldText,
+          newText,
+          ignoreWhitespace: hideWhitespace,
+          priority: "high",
+        });
+      }
+      if (file.patch_missing) {
+        const [oldText, newText] = await Promise.all([
+          file.status === "added" ? "" : readText(mergeBaseSHA, oldPath),
+          file.status === "removed" ? "" : readText(headSHA, file.path),
+        ]);
+        return parseFileDiff({
+          key: `${file.sha}:full`,
+          path: file.path,
+          oldText,
+          newText,
+          ignoreWhitespace: hideWhitespace,
+          priority: "high",
+        });
+      }
+      return parseFileDiff({
+        key: `${file.sha}:${file.path}`,
+        path: file.path,
+        patch: file.patch ?? "",
+        ignoreWhitespace: hideWhitespace,
+        priority: "high",
+      });
+    },
+  });
+
+  useEffect(() => {
+    prewarm(
+      neighbours
+        .filter((item) => item.patch && !item.binary && !isNoisyFile(item))
+        .map((item) => ({ key: `${item.sha}:${item.path}`, path: item.path, patch: item.patch })),
+    );
+  }, [neighbours]);
+
+  // Expanded context needs the file's text at head; the base text fills in deleted files.
+  const wantsContext = !!expanded && Object.keys(expanded).length > 0;
+  const newText = useQuery({
+    queryKey: ["pull-request-file", pullID, headSHA, file.path, projectKey],
+    queryFn: () => fetchFileContent(client, projectKey, pullID, headSHA, file.path),
+    enabled: wantsContext && file.status !== "removed",
+    staleTime: Infinity,
+  });
+  const headText =
+    newText.data && !newText.data.binary && !newText.data.too_large ? newText.data.content : null;
+  const headLineCount = useMemo(
+    () => (headText === null ? null : splitLines(headText).length),
+    [headText],
+  );
+
+  const lineThreads = threads.filter(
+    (thread) => thread.subject_type === "line" && !thread.is_outdated && thread.line !== null,
+  );
+  const looseThreads = threads.filter((thread) => !lineThreads.includes(thread));
+  const fileComposer =
+    composer?.path === file.path && composer.subjectType === "file" ? composer : null;
+  const lineComposer =
+    composer?.path === file.path && composer.subjectType === "line" ? composer : null;
+
+  const rows = useMemo<DiffRow[]>(() => {
+    if (!diff.data) return [];
+    const gaps = skipGaps(diff.data.hunks, headLineCount);
+    const body = buildRows({
+      hunks: diff.data.hunks,
+      gaps,
+      mode: diffMode,
+      expanded: expanded ?? {},
+      contextFor: (gap: Gap, from: number, to: number) =>
+        headText === null ? null : contextLines(null, headText, gap, from, to),
+      threads: showingSinceViewed ? [] : lineThreads,
+      findings: showingSinceViewed ? [] : findings,
+      composer: showingSinceViewed ? null : lineComposer,
+    });
+    const top: DiffRow[] = [];
+    if (fileComposer) top.push({ type: "composer", key: "c:file" });
+    if (looseThreads.length > 0)
+      top.push({ type: "threads", key: "t:file", threads: looseThreads });
+    return [...top, ...body];
+  }, [
+    diff.data,
+    diffMode,
+    expanded,
+    headText,
+    headLineCount,
+    threads,
+    findings,
+    composer,
+    showingSinceViewed,
+  ]);
+
+  const lineIndexes = useMemo(() => lineRowIndexes(rows), [rows]);
+  const hunkIndexes = useMemo(() => hunkRowIndexes(rows), [rows]);
+  const noteIndexes = useMemo(() => noteRowIndexes(rows), [rows]);
+
+  const scroller = useRef<HTMLDivElement>(null);
+  const [paneWidth, setPaneWidth] = useState(0);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setPaneWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: (index) => rowHeights[rows[index]!.type],
+    getItemKey: (index) => rows[index]!.key,
+    overscan: 30,
+  });
+
+  const focus = (index: number | null) => {
+    setFocusedRow(store, index);
+    if (index !== null) virtualizer.scrollToIndex(index, { align: "auto" });
+  };
+
+  const commentAt = (index: number | null, extend = false) => {
+    if (index === null || showingSinceViewed) return;
+    const target = rowTarget(rows[index]!);
+    if (!target || !target.inHunk) return;
+    const current = store.getState().composer;
+    if (
+      extend &&
+      current?.subjectType === "line" &&
+      current.path === file.path &&
+      current.side === target.side &&
+      current.line !== null &&
+      current.line !== target.line
+    ) {
+      const start = Math.min(current.line, target.line);
+      const end = Math.max(current.line, target.line);
+      openComposer(store, { ...current, line: end, startLine: start });
+      return;
+    }
+    openComposer(store, {
+      path: file.path,
+      line: target.line,
+      startLine: null,
+      side: target.side,
+      subjectType: "line",
+    });
+  };
+
+  useShortcutKeys(
+    active
+      ? {
+          prNextLine: () => focus(stepIndex(lineIndexes, focusedRow, 1)),
+          prPreviousLine: () => focus(stepIndex(lineIndexes, focusedRow, -1)),
+          prNextHunk: () => focus(stepIndex(hunkIndexes, focusedRow, 1)),
+          prPreviousHunk: () => focus(stepIndex(hunkIndexes, focusedRow, -1)),
+          prNextThread: () => focus(stepIndex(noteIndexes, focusedRow, 1)),
+          prPreviousThread: () => focus(stepIndex(noteIndexes, focusedRow, -1)),
+          prComment: () => commentAt(focusedRow),
+        }
+      : {},
+  );
+
+  const maxChars = useMemo(() => {
+    let longest = 0;
+    for (const hunk of diff.data?.hunks ?? []) {
+      for (const line of hunk.lines) longest = Math.max(longest, line.text.length);
+    }
+    return longest;
+  }, [diff.data]);
+  const scrollsSideways = diffMode === "unified" && !wrapLines;
+
+  const renderRow = (row: DiffRow, index: number) => {
+    const focused = index === focusedRow;
+    switch (row.type) {
+      case "hunk":
+        return (
+          <div className="flex h-[30px] items-center bg-[#111a2b] px-3 font-mono text-[12px] text-[#7f9bd6]">
+            {row.header}
+          </div>
+        );
+      case "gap":
+        return (
+          <GapRow
+            hidden={row.hidden}
+            canExpand={file.status !== "removed"}
+            onExpand={(edge) => expandGap(store, file.sha, row.gap.beforeHunk, edge, EXPAND_STEP)}
+          />
+        );
+      case "line":
+        return (
+          <UnifiedLine
+            line={row.line}
+            focused={focused}
+            wrap={wrapLines}
+            commentable={!showingSinceViewed && row.line.inHunk}
+            onComment={(event) => {
+              focus(index);
+              commentAt(index, event.shiftKey);
+            }}
+            onFocus={() => setFocusedRow(store, index)}
+          />
+        );
+      case "split":
+        return (
+          <SplitLine
+            left={row.left}
+            right={row.right}
+            focused={focused}
+            commentable={!showingSinceViewed}
+            onComment={(side, event) => {
+              focus(index);
+              const line = side === "LEFT" ? row.left : row.right;
+              if (!line?.inHunk) return;
+              const target = side === "LEFT" ? line.oldLine : line.newLine;
+              if (target === null) return;
+              const current = store.getState().composer;
+              if (
+                event.shiftKey &&
+                current?.side === side &&
+                current.line !== null &&
+                current.path === file.path
+              ) {
+                openComposer(store, {
+                  ...current,
+                  line: Math.max(current.line, target),
+                  startLine: Math.min(current.line, target),
+                });
+                return;
+              }
+              openComposer(store, {
+                path: file.path,
+                line: target,
+                startLine: null,
+                side,
+                subjectType: "line",
+              });
+            }}
+          />
+        );
+      case "threads":
+        return (
+          <Wide width={paneWidth} sideways={scrollsSideways}>
+            {row.threads.map((thread) => (
+              <Thread
+                key={thread.id}
+                thread={thread}
+                writes={writes}
+                access={access}
+                location={
+                  thread.subject_type === "file"
+                    ? "File comment"
+                    : thread.is_outdated
+                      ? `Outdated · line ${thread.original_line ?? "?"}`
+                      : undefined
+                }
+              />
+            ))}
+          </Wide>
+        );
+      case "findings":
+        return (
+          <Wide width={paneWidth} sideways={scrollsSideways}>
+            {row.findings.map((finding) => (
+              <FindingNote key={finding.id} finding={finding} />
+            ))}
+          </Wide>
+        );
+      case "composer":
+        return (
+          <Wide width={paneWidth} sideways={scrollsSideways}>
+            {composer && (
+              <ComposerRow
+                composer={composer}
+                rows={rows}
+                store={store}
+                writes={writes}
+                access={access}
+                headSHA={headSHA}
+              />
+            )}
+          </Wide>
+        );
+    }
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {changedSinceViewed && (
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#3a3018] bg-[#1d190e] px-4 py-2 text-[12.5px] text-[#f2c464]">
+          <span className="mr-auto">This file changed since you marked it viewed.</span>
+          <button
+            type="button"
+            className={buttonClass}
+            onClick={() => setSinceViewed((value) => !value)}
+          >
+            {showingSinceViewed
+              ? "Show the full pull request diff"
+              : "Show only changes since I viewed it"}
+          </button>
+        </div>
+      )}
+      {file.patch_missing && !showingSinceViewed && (
+        <div className="border-b border-[#20242b] bg-[#101317] px-4 py-1.5 text-[12px] text-[#8a96a8]">
+          GitHub sent no diff for this file because it is large, so it was rebuilt from both
+          versions.
+        </div>
+      )}
+      <div
+        ref={scroller}
+        role="grid"
+        aria-label={`Diff of ${file.path}`}
+        className="pr-diff min-h-0 flex-1 overflow-auto overscroll-contain bg-[#0b0d10]"
+      >
+        {diff.isPending && <p className="m-4 text-[13px] text-[#8a96a8]">Loading diff…</p>}
+        {diff.error && (
+          <p role="alert" className="m-4 text-[13px] text-[#f2a9ae]">
+            {diff.error.message}
+          </p>
+        )}
+        {diff.data && rows.length === 0 && <Notice>No changes to show.</Notice>}
+        {rows.length > 0 && (
+          <div
+            className="relative"
+            style={{
+              height: virtualizer.getTotalSize(),
+              width: scrollsSideways ? `max(100%, calc(${maxChars}ch + 150px))` : "100%",
+            }}
+          >
+            {virtualizer.getVirtualItems().map((item) => (
+              <div
+                key={item.key}
+                data-index={item.index}
+                ref={virtualizer.measureElement}
+                className="absolute top-0 left-0 w-full"
+                style={{ transform: `translateY(${item.start}px)` }}
+              >
+                {renderRow(rows[item.index]!, item.index)}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Keeps threads and the composer as wide as the visible pane while long lines scroll sideways. */
+function Wide({
+  width,
+  sideways,
+  children,
+}: {
+  width: number;
+  sideways: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="sticky left-0 bg-[#0b0d10] px-4 py-1 font-sans"
+      style={sideways && width ? { width } : undefined}
+    >
+      <div className="max-w-[880px]">{children}</div>
+    </div>
+  );
+}
+
+function GapRow({
+  hidden,
+  canExpand,
+  onExpand,
+}: {
+  hidden: number | null;
+  canExpand: boolean;
+  onExpand: (edge: "top" | "bottom") => void;
+}) {
+  return (
+    <div className="flex h-[30px] items-center gap-2 bg-[#0f1216] px-3 text-[12px] text-[#7d8899]">
+      {canExpand ? (
+        <>
+          <button
+            type="button"
+            aria-label="Show lines above"
+            title="Show 20 lines above"
+            className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#d7dfeb]"
+            onClick={() => onExpand("bottom")}
+          >
+            <ChevronsUpDown aria-hidden="true" className="size-3.5" />
+          </button>
+          <button
+            type="button"
+            aria-label="Show lines below"
+            title="Show 20 lines below"
+            className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#d7dfeb]"
+            onClick={() => onExpand("top")}
+          >
+            <ChevronsDownUp aria-hidden="true" className="size-3.5" />
+          </button>
+        </>
+      ) : null}
+      <span>
+        {hidden === null ? "More lines" : `${hidden} hidden line${hidden === 1 ? "" : "s"}`}
+      </span>
+    </div>
+  );
+}
+
+const lineBackgrounds: Record<DiffLine["kind"], string> = {
+  context: "",
+  add: "bg-[#10261a]",
+  del: "bg-[#2a1215]",
+};
+const gutterBackgrounds: Record<DiffLine["kind"], string> = {
+  context: "bg-[#0b0d10]",
+  add: "bg-[#133020]",
+  del: "bg-[#35161b]",
+};
+const markers: Record<DiffLine["kind"], string> = { context: " ", add: "+", del: "−" };
+
+function Tokens({ tokens, text, kind }: { tokens: Token[]; text: string; kind: DiffLine["kind"] }) {
+  if (tokens.length === 0) return <>{text}</>;
+  return (
+    <>
+      {tokens.map(([className, value, changed], index) => (
+        <span
+          key={index}
+          className={`${className}${changed ? (kind === "add" ? "tok-changed-add" : "tok-changed-del") : ""}`}
+        >
+          {value}
+        </span>
+      ))}
+    </>
+  );
+}
+
+function LineNumber({
+  value,
+  kind,
+  commentable,
+  onComment,
+}: {
+  value: number | null;
+  kind: DiffLine["kind"];
+  commentable: boolean;
+  onComment: (event: React.MouseEvent) => void;
+}) {
+  return (
+    <button
+      type="button"
+      tabIndex={-1}
+      disabled={!commentable || value === null}
+      onClick={onComment}
+      title={commentable ? "Comment on this line (Shift+click to extend)" : undefined}
+      className={`relative w-[52px] shrink-0 border-0 px-2 text-right font-mono text-[11.5px] text-[#5d6878] select-none enabled:cursor-pointer enabled:hover:text-[#d7dfeb] ${gutterBackgrounds[kind]}`}
+    >
+      {commentable && value !== null && (
+        <MessageSquarePlus
+          aria-hidden="true"
+          className="absolute top-[3px] left-1 hidden size-3.5 text-[#719bff] group-hover:block"
+        />
+      )}
+      {value ?? ""}
+    </button>
+  );
+}
+
+function UnifiedLine({
+  line,
+  focused,
+  wrap,
+  commentable,
+  onComment,
+  onFocus,
+}: {
+  line: DiffLine;
+  focused: boolean;
+  wrap: boolean;
+  commentable: boolean;
+  onComment: (event: React.MouseEvent) => void;
+  onFocus: () => void;
+}) {
+  return (
+    <div
+      role="row"
+      aria-selected={focused}
+      onMouseDown={onFocus}
+      className={`group flex min-h-5 font-mono text-[12.5px] leading-5 ${lineBackgrounds[line.kind]} ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""} ${line.inHunk ? "" : "opacity-80"}`}
+    >
+      <LineNumber
+        value={line.oldLine}
+        kind={line.kind}
+        commentable={commentable}
+        onComment={onComment}
+      />
+      <LineNumber
+        value={line.newLine}
+        kind={line.kind}
+        commentable={commentable}
+        onComment={onComment}
+      />
+      <span className="w-5 shrink-0 text-center text-[#7d8899] select-none">
+        {markers[line.kind]}
+      </span>
+      <code
+        className={`min-w-0 flex-1 pr-4 text-[#d7dfeb] ${wrap ? "break-all whitespace-pre-wrap" : "whitespace-pre"}`}
+      >
+        <Tokens tokens={line.tokens} text={line.text} kind={line.kind} />
+      </code>
+    </div>
+  );
+}
+
+function SplitLine({
+  left,
+  right,
+  focused,
+  commentable,
+  onComment,
+}: {
+  left: DiffLine | null;
+  right: DiffLine | null;
+  focused: boolean;
+  commentable: boolean;
+  onComment: (side: "LEFT" | "RIGHT", event: React.MouseEvent) => void;
+}) {
+  const half = (line: DiffLine | null, side: "LEFT" | "RIGHT") => {
+    const kind = line?.kind ?? "context";
+    return (
+      <div className={`group flex min-w-0 flex-1 ${line ? lineBackgrounds[kind] : "bg-[#0e1013]"}`}>
+        <LineNumber
+          value={line ? (side === "LEFT" ? line.oldLine : line.newLine) : null}
+          kind={kind}
+          commentable={commentable && !!line?.inHunk}
+          onComment={(event) => onComment(side, event)}
+        />
+        <span className="w-5 shrink-0 text-center text-[#7d8899] select-none">
+          {line ? markers[kind] : ""}
+        </span>
+        <code className="min-w-0 flex-1 pr-3 break-all whitespace-pre-wrap text-[#d7dfeb]">
+          {line && <Tokens tokens={line.tokens} text={line.text} kind={kind} />}
+        </code>
+      </div>
+    );
+  };
+
+  return (
+    <div
+      role="row"
+      aria-selected={focused}
+      className={`flex min-h-5 font-mono text-[12.5px] leading-5 ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""}`}
+    >
+      {half(left, "LEFT")}
+      <div className="w-px shrink-0 bg-[#20242b]" />
+      {half(right, "RIGHT")}
+    </div>
+  );
+}
+
+/**
+ * The open comment box under a line or range, or at the top of the file. Its text is a draft
+ * kept per location, so switching files keeps it. "Suggest change" quotes the selected new lines.
+ */
+function ComposerRow({
+  composer,
+  rows,
+  store,
+  writes,
+  access,
+  headSHA,
+}: {
+  composer: Composer;
+  rows: DiffRow[];
+  store: ReviewStore;
+  writes: GitHubWrites;
+  access: WriteAccess;
+  headSHA: string;
+}) {
+  const key = draftKey(composer);
+  const text = useReviewStore(store, (state) => state.drafts[key] ?? "");
+  const lineLabel =
+    composer.subjectType === "file"
+      ? "Comment on this file"
+      : composer.startLine !== null
+        ? `Comment on lines ${composer.startLine}–${composer.line}`
+        : `Comment on line ${composer.line}`;
+
+  const suggestion = () => {
+    if (composer.side !== "RIGHT" || composer.line === null) return null;
+    const start = composer.startLine ?? composer.line;
+    const lines: string[] = [];
+    for (const row of rows) {
+      const line = row.type === "line" ? row.line : row.type === "split" ? row.right : null;
+      if (
+        line &&
+        line.kind !== "del" &&
+        line.newLine !== null &&
+        line.newLine >= start &&
+        line.newLine <= composer.line
+      ) {
+        lines.push(line.text);
+      }
+    }
+    return lines.length > 0 ? lines.join("\n") : null;
+  };
+  const suggested = suggestion();
+
+  const submit = () => {
+    const target =
+      composer.subjectType === "file"
+        ? ({ subjectType: "file" } as const)
+        : {
+            subjectType: "line" as const,
+            line: composer.line!,
+            side: composer.side!,
+            ...(composer.startLine !== null
+              ? { startLine: composer.startLine, startSide: composer.side! }
+              : {}),
+          };
+    writes.lineComment.mutate(
+      { commitId: headSHA, path: composer.path, body: text, ...target },
+      {
+        onSuccess: () => {
+          clearDraft(store, key);
+          closeComposer(store);
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="py-1.5">
+      <p className="m-0 mb-1.5 text-[12px] font-[550] text-[#9ba9bc]">{lineLabel}</p>
+      <CommentBox
+        value={text}
+        onChange={(value) => setDraft(store, key, value)}
+        placeholder="Leave a comment"
+        submitLabel="Comment"
+        pending={writes.lineComment.isPending}
+        disabledReason={access.ready ? null : access.reason}
+        onCancel={() => closeComposer(store)}
+        onSubmit={submit}
+        extra={
+          suggested !== null && (
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() =>
+                setDraft(
+                  store,
+                  key,
+                  `${text}${text && !text.endsWith("\n") ? "\n" : ""}\`\`\`suggestion\n${suggested}\n\`\`\`\n`,
+                )
+              }
+            >
+              Suggest change
+            </button>
+          )
+        }
+      />
+    </div>
+  );
+}

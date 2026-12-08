@@ -78,6 +78,14 @@ export function describeGithubEvent(event: ActivityEvent): GithubEventLine | nul
       return line(link ? "commented on" : "commented on a pull request", {
         detail: text(p.body_excerpt) || undefined,
       });
+    case "github.comment.updated":
+      return link ? line("edited a comment on") : plainPull("edited a comment on");
+    case "github.comment.deleted":
+      return link ? line("deleted a comment on") : plainPull("deleted a comment on");
+    case "github.thread.resolved":
+      return link ? line("resolved a thread on") : plainPull("resolved a thread on");
+    case "github.thread.unresolved":
+      return link ? line("reopened a thread on") : plainPull("reopened a thread on");
     case "github.checks.changed": {
       const state = text(p.checks_state);
       const action = state ? `checks ${state} on` : "checks changed on";

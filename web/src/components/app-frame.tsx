@@ -12,7 +12,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <Sidebar />
       <main
         id="app-main"
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-none [&:has(>_.issue-board)]:flex [&:has(>_.issue-board)]:flex-col [&:has(>_.issue-board)]:overflow-hidden"
+        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-none [&:has(>_.issue-board)]:flex [&:has(>_.issue-board)]:flex-col [&:has(>_.issue-board)]:overflow-hidden [&:has(>_.pr-review)]:flex [&:has(>_.pr-review)]:flex-col [&:has(>_.pr-review)]:overflow-hidden"
       >
         {children}
       </main>

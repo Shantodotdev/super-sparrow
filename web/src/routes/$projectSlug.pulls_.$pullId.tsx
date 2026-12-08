@@ -1,0 +1,357 @@
+import { useMemo, useState } from "react";
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { FileDiff } from "../components/pr-review/file-diff";
+import { FileFinder } from "../components/pr-review/file-finder";
+import { FileTree } from "../components/pr-review/file-tree";
+import { Conversation } from "../components/pr-review/conversation";
+import { IssuePanel } from "../components/pr-review/issue-panel";
+import { ReviewHeader } from "../components/pr-review/review-header";
+import { useGitHubWrites, useWriteAccess } from "../components/pr-review/use-github-writes";
+import { useShortcutKeys } from "../components/shortcuts";
+import { useProject } from "../hooks/use-project";
+import type { PullRequestFile } from "../lib/pr-diff";
+import { fileViewedStatus, sortFilesLikeTree } from "../lib/pr-file-utils";
+import { createReviewStore, setDiffMode, useReviewStore } from "../lib/pr-review-store";
+import { threadsByPath } from "../lib/pull-request-review";
+import type { Finding } from "../lib/types";
+import { issueFindingsQuery } from "../queries/issue-resources";
+import { meQuery } from "../queries/project";
+import {
+  pullRequestFilesQuery,
+  pullRequestReviewQuery,
+  useSetFilesViewed,
+} from "../queries/pull-request-review";
+
+type ReviewSearch = { file?: string; view?: "conversation" };
+
+export const Route = createFileRoute("/$projectSlug/pulls_/$pullId")({
+  staticData: { section: "pulls" },
+  validateSearch: (search: Record<string, unknown>): ReviewSearch => ({
+    ...(typeof search.file === "string" && search.file ? { file: search.file } : {}),
+    ...(search.view === "conversation" ? { view: "conversation" as const } : {}),
+  }),
+  component: PullRequestReviewPage,
+});
+
+const tabClass =
+  "relative border-0 bg-transparent px-1 pb-2.5 text-[13px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
+
+/**
+ * Reviews one pull request in the app: its changed files as a tree beside the selected file's
+ * diff, or its conversation, with GitHub threads, agent findings, and the linked issue's plan.
+ */
+function PullRequestReviewPage() {
+  const project = useProject();
+  const { pullId } = Route.useParams();
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const pullID = Number(pullId);
+
+  const review = useQuery(pullRequestReviewQuery(project.key, pullID));
+  const headSHA = review.data?.detail.head_sha ?? "";
+  const files = useQuery({
+    ...pullRequestFilesQuery(project.key, pullID, headSHA),
+    enabled: headSHA !== "",
+  });
+  const pull = review.data?.pull_request;
+  const findings = useQuery({
+    ...issueFindingsQuery(pull?.issue_key ?? ""),
+    enabled: !!pull?.issue_key,
+  });
+  const me = useQuery(meQuery);
+
+  const store = useMemo(() => createReviewStore(String(pullID)), [pullID]);
+  const hideViewed = useReviewStore(store, (state) => state.hideViewed);
+  const access = useWriteAccess();
+  const writes = useGitHubWrites(project.key, pullID, pull?.repository ?? "", pull?.number ?? 0);
+  const setViewed = useSetFilesViewed(project.key, pullID);
+  const [finderOpen, setFinderOpen] = useState(false);
+  const [issuePanelOpen, setIssuePanelOpen] = useState(true);
+
+  const sorted = useMemo(() => sortFilesLikeTree(files.data?.files ?? []), [files.data]);
+  const viewedByPath = useMemo(
+    () => new Map((review.data?.viewed_files ?? []).map((file) => [file.path, file])),
+    [review.data?.viewed_files],
+  );
+  const threadMap = useMemo(
+    () => threadsByPath(review.data?.detail.threads ?? []),
+    [review.data?.detail.threads],
+  );
+  const threadCounts = useMemo(
+    () =>
+      new Map(
+        [...threadMap].map(([path, threads]) => [
+          path,
+          threads.filter((thread) => !thread.is_resolved).length,
+        ]),
+      ),
+    [threadMap],
+  );
+  const findingsByPath = useMemo(() => {
+    const map = new Map<string, Finding[]>();
+    for (const finding of findings.data ?? []) {
+      if (!finding.file_path || (finding.status !== "open" && finding.status !== "fix")) continue;
+      const list = map.get(finding.file_path);
+      if (list) list.push(finding);
+      else map.set(finding.file_path, [finding]);
+    }
+    return map;
+  }, [findings.data]);
+  const findingCounts = useMemo(
+    () => new Map([...findingsByPath].map(([path, list]) => [path, list.length])),
+    [findingsByPath],
+  );
+
+  const navigable = sorted.filter(
+    (file) =>
+      !hideViewed || fileViewedStatus(file, viewedByPath) !== "viewed" || file.path === search.file,
+  );
+  const selected = sorted.find((file) => file.path === search.file) ?? navigable[0] ?? sorted[0];
+  const selectedIndex = selected ? navigable.findIndex((file) => file.path === selected.path) : -1;
+  const conversation = search.view === "conversation";
+  const canMarkViewed = me.data?.kind === "human";
+
+  const select = (path: string) => void navigate({ search: { file: path }, replace: true });
+  const step = (by: 1 | -1) => {
+    const next = navigable[selectedIndex + by];
+    if (next) select(next.path);
+  };
+  const markViewed = (list: PullRequestFile[], viewed: boolean) =>
+    setViewed.mutate({
+      files: list.map((file) => ({ path: file.path, file_sha: file.sha })),
+      viewed,
+    });
+
+  useShortcutKeys(
+    conversation
+      ? {}
+      : {
+          prNextFile: () => step(1),
+          prPreviousFile: () => step(-1),
+          prToggleSplit: () =>
+            setDiffMode(store, store.getState().diffMode === "split" ? "unified" : "split"),
+          prFileFinder: () => setFinderOpen(true),
+          prToggleViewed: () => {
+            if (!selected || !canMarkViewed) return;
+            const viewed = fileViewedStatus(selected, viewedByPath) === "viewed";
+            markViewed([selected], !viewed);
+            if (viewed) return;
+            const nextUnviewed = [
+              ...navigable.slice(selectedIndex + 1),
+              ...navigable.slice(0, selectedIndex),
+            ].find((file) => fileViewedStatus(file, viewedByPath) !== "viewed");
+            if (nextUnviewed) select(nextUnviewed.path);
+          },
+        },
+  );
+
+  if (review.isPending) {
+    return (
+      <div className="pr-review p-8 text-[13px] text-[#8a96a8]" role="status">
+        Loading pull request…
+      </div>
+    );
+  }
+  if (review.error) {
+    return (
+      <div className="pr-review p-8 text-[13px] text-[#f2a9ae]" role="alert">
+        {review.error.message}
+      </div>
+    );
+  }
+  const data = review.data;
+
+  return (
+    <div className="pr-review flex min-h-0 flex-1 flex-col bg-[#08090b]">
+      <ReviewHeader
+        review={data}
+        projectSlug={project.slug}
+        store={store}
+        writes={writes}
+        access={access}
+        filesCount={files.data?.files.length ?? data.pull_request.changed_files}
+        issuePanelOpen={issuePanelOpen}
+        onToggleIssuePanel={() => setIssuePanelOpen((open) => !open)}
+        onOpenFinder={() => setFinderOpen(true)}
+      />
+
+      <div
+        role="tablist"
+        aria-label="Pull request views"
+        className="flex shrink-0 gap-5 border-b border-[#1d2128] px-5 pt-2.5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!conversation}
+          className={tabClass}
+          onClick={() => void navigate({ search: { file: search.file }, replace: true })}
+        >
+          Files <span className="text-[#7d8899]">{sorted.length}</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={conversation}
+          className={tabClass}
+          onClick={() =>
+            void navigate({ search: { file: search.file, view: "conversation" }, replace: true })
+          }
+        >
+          Conversation <span className="text-[#7d8899]">{data.detail.comments.length}</span>
+        </button>
+      </div>
+
+      {conversation ? (
+        <Conversation review={data} writes={writes} access={access} />
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <aside className="flex w-[300px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[800px]:w-[220px]">
+            {files.isPending && <p className="m-3 text-[12.5px] text-[#8a96a8]">Loading files…</p>}
+            {files.error && (
+              <p role="alert" className="m-3 text-[12.5px] text-[#f2a9ae]">
+                {files.error.message}
+              </p>
+            )}
+            {files.data?.truncated && (
+              <p className="m-0 border-b border-[#3a3018] bg-[#1d190e] px-3 py-2 text-[12px] text-[#f2c464]">
+                GitHub lists at most 3,000 files; the rest are only on GitHub.
+              </p>
+            )}
+            {files.data && (
+              <FileTree
+                files={sorted}
+                selectedPath={selected?.path ?? null}
+                viewedByPath={viewedByPath}
+                threadCounts={threadCounts}
+                findingCounts={findingCounts}
+                hideViewed={hideViewed}
+                onSelect={select}
+                onToggleViewed={markViewed}
+                canMarkViewed={canMarkViewed}
+              />
+            )}
+          </aside>
+
+          <main className="flex min-w-0 flex-1 flex-col">
+            {selected ? (
+              <>
+                <FileHeader
+                  file={selected}
+                  viewed={fileViewedStatus(selected, viewedByPath)}
+                  canMarkViewed={canMarkViewed}
+                  onToggleViewed={(viewed) => markViewed([selected], viewed)}
+                  onCommentOnFile={() =>
+                    store.setState((state) => ({
+                      ...state,
+                      composer: {
+                        path: selected.path,
+                        line: null,
+                        startLine: null,
+                        side: null,
+                        subjectType: "file",
+                      },
+                    }))
+                  }
+                />
+                <FileDiff
+                  key={selected.path}
+                  projectKey={project.key}
+                  pullID={pullID}
+                  file={selected}
+                  neighbours={[navigable[selectedIndex + 1], navigable[selectedIndex - 1]].filter(
+                    (file): file is PullRequestFile => !!file,
+                  )}
+                  headSHA={headSHA}
+                  mergeBaseSHA={files.data?.merge_base_sha || data.detail.merge_base_sha}
+                  threads={threadMap.get(selected.path) ?? []}
+                  findings={findingsByPath.get(selected.path) ?? []}
+                  viewed={viewedByPath.get(selected.path)}
+                  store={store}
+                  writes={writes}
+                  access={access}
+                  active={!finderOpen}
+                />
+              </>
+            ) : (
+              files.data && <p className="m-6 text-[13px] text-[#8a96a8]">No changed files.</p>
+            )}
+          </main>
+
+          {issuePanelOpen && data.pull_request.issue_key && (
+            <IssuePanel
+              issueKey={data.pull_request.issue_key}
+              projectSlug={project.slug}
+              onClose={() => setIssuePanelOpen(false)}
+              onOpenFile={(path) => {
+                if (sorted.some((file) => file.path === path)) select(path);
+              }}
+            />
+          )}
+        </div>
+      )}
+
+      <FileFinder
+        open={finderOpen}
+        onClose={() => setFinderOpen(false)}
+        files={sorted}
+        viewedByPath={viewedByPath}
+        threadCounts={threadCounts}
+        onSelect={select}
+      />
+    </div>
+  );
+}
+
+/** The selected file's path, status, size, and its Viewed and "Comment on file" controls. */
+function FileHeader({
+  file,
+  viewed,
+  canMarkViewed,
+  onToggleViewed,
+  onCommentOnFile,
+}: {
+  file: PullRequestFile;
+  viewed: "unviewed" | "viewed" | "changed";
+  canMarkViewed: boolean;
+  onToggleViewed: (viewed: boolean) => void;
+  onCommentOnFile: () => void;
+}) {
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[#1d2128] bg-[#0d0f12] px-4 py-2">
+      <h2 className="m-0 min-w-0 flex-1 truncate font-mono text-[13px] font-normal text-[#e3e9f2]">
+        {file.previous_path && file.previous_path !== file.path ? (
+          <>
+            <span className="text-[#7d8899]">{file.previous_path} → </span>
+            {file.path}
+          </>
+        ) : (
+          file.path
+        )}
+      </h2>
+      <span className="text-[12px]">
+        <span className="text-[#65dca4]">+{file.additions}</span>{" "}
+        <span className="text-[#f2a9ae]">−{file.deletions}</span>
+      </span>
+      <button
+        type="button"
+        className="rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[12px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2]"
+        onClick={onCommentOnFile}
+      >
+        Comment on file
+      </button>
+      {canMarkViewed && (
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] text-[#c5cfdd]">
+          <input
+            type="checkbox"
+            checked={viewed === "viewed"}
+            onChange={() => onToggleViewed(viewed !== "viewed")}
+            className="size-3.5 accent-[#426fff]"
+          />
+          {viewed === "changed" ? "Changed since viewed" : "Viewed"}
+        </label>
+      )}
+    </div>
+  );
+}

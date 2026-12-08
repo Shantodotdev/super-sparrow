@@ -1,0 +1,155 @@
+import type { PullRequestFile, ViewedFile } from "./pr-diff";
+import type { PullRequest } from "./types";
+
+export type ReviewComment = {
+  id: number;
+  node_id: string;
+  author_login: string;
+  author_avatar_url: string;
+  body: string;
+  created_at: string;
+  updated_at: string;
+  html_url: string;
+};
+
+export type ReviewThread = {
+  id: string;
+  path: string;
+  line: number | null;
+  start_line: number | null;
+  side: "LEFT" | "RIGHT";
+  start_side: "LEFT" | "RIGHT" | null;
+  original_line: number | null;
+  subject_type: "line" | "file";
+  is_resolved: boolean;
+  is_outdated: boolean;
+  comments: ReviewComment[];
+};
+
+export type PullRequestCheck = {
+  name: string;
+  status: string;
+  conclusion: string;
+  html_url: string;
+};
+
+export type PullRequestReviewSummary = {
+  id: number;
+  author_login: string;
+  state: string;
+  body: string;
+  submitted_at: string;
+  html_url: string;
+};
+
+export type MergeMethod = "merge" | "squash" | "rebase";
+
+export type PullRequestDetail = {
+  body: string;
+  base_sha: string;
+  head_sha: string;
+  merge_base_sha: string;
+  mergeable: "mergeable" | "conflicting" | "unknown";
+  merge_state: string;
+  merge_methods: MergeMethod[];
+  threads: ReviewThread[];
+  comments: ReviewComment[];
+  reviews: PullRequestReviewSummary[];
+  checks: PullRequestCheck[];
+};
+
+export type PullRequestReview = {
+  pull_request: PullRequest;
+  detail: PullRequestDetail;
+  viewed_files: ViewedFile[];
+};
+
+export type PullRequestFiles = {
+  head_sha: string;
+  merge_base_sha: string;
+  truncated: boolean;
+  files: PullRequestFile[];
+};
+
+export type FileContent = {
+  path: string;
+  ref: string;
+  content: string;
+  binary: boolean;
+  too_large: boolean;
+};
+
+export type CheckSummary = "none" | "pending" | "success" | "failure";
+
+/** Rolls the check runs up the way GitHub's status dot does: any failure, then anything running. */
+export function summarizeChecks(checks: PullRequestCheck[]): CheckSummary {
+  if (checks.length === 0) return "none";
+  if (checks.some((check) => checkOutcome(check) === "failure")) return "failure";
+  if (checks.some((check) => checkOutcome(check) === "pending")) return "pending";
+  return "success";
+}
+
+/** Whether one check run passed, failed, or is still running. Skipped and neutral runs pass. */
+export function checkOutcome(check: PullRequestCheck): Exclude<CheckSummary, "none"> {
+  if (check.status !== "completed") return "pending";
+  return ["failure", "timed_out", "cancelled", "action_required", "startup_failure"].includes(
+    check.conclusion,
+  )
+    ? "failure"
+    : "success";
+}
+
+/** Explains why GitHub will not merge the pull request yet, or returns null when it can. */
+export function mergeBlocker(detail: PullRequestDetail): string | null {
+  if (detail.mergeable === "conflicting" || detail.merge_state === "dirty") {
+    return "This branch has conflicts with the base branch.";
+  }
+  if (detail.merge_methods.length === 0) return "The repository allows no merge method.";
+  switch (detail.merge_state) {
+    case "blocked":
+      return "Required reviews or checks have not passed.";
+    case "behind":
+      return "The branch is behind its base and must be updated first.";
+    case "draft":
+      return "Draft pull requests cannot be merged.";
+    case "unstable":
+    case "clean":
+    case "has_hooks":
+      return null;
+    default:
+      return detail.mergeable === "mergeable" ? null : "GitHub is still checking mergeability.";
+  }
+}
+
+export const mergeMethodLabels: Record<MergeMethod, string> = {
+  merge: "Create a merge commit",
+  squash: "Squash and merge",
+  rebase: "Rebase and merge",
+};
+
+/** Groups threads by file path, leaving out none so every file can count its discussion. */
+export function threadsByPath(threads: ReviewThread[]): Map<string, ReviewThread[]> {
+  const grouped = new Map<string, ReviewThread[]>();
+  for (const thread of threads) {
+    const list = grouped.get(thread.path);
+    if (list) list.push(thread);
+    else grouped.set(thread.path, [thread]);
+  }
+  return grouped;
+}
+
+/**
+ * Where a thread sits in the current diff: the line on its side, or null for file-level and
+ * outdated threads, which are listed above the file's diff instead.
+ */
+export function threadAnchor(
+  thread: ReviewThread,
+): { side: "LEFT" | "RIGHT"; line: number } | null {
+  if (thread.subject_type === "file" || thread.is_outdated || thread.line === null) return null;
+  return { side: thread.side, line: thread.line };
+}
+
+/** Whether a GitHub comment was written by the given login, compared the way GitHub does. */
+export function isOwnComment(comment: ReviewComment, login: string | null | undefined): boolean {
+  return !!login && comment.author_login.toLowerCase() === login.toLowerCase();
+}

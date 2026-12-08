@@ -150,7 +150,16 @@ export type Subissue = {
 };
 
 export type EventTarget =
-  "actor" | "project" | "milestone" | "label" | "issue" | "review_round" | "finding" | "comment";
+  | "actor"
+  | "project"
+  | "milestone"
+  | "label"
+  | "issue"
+  | "review_round"
+  | "finding"
+  | "comment"
+  | "repository"
+  | "pull_request";
 
 export type ActivityEvent = {
   sequence: number;

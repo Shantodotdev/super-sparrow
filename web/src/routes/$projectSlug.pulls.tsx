@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import { Icon, type IconName } from "../components/icon";
 import { PageHeader } from "../components/page-header";
 import { useProject } from "../hooks/use-project";
@@ -43,7 +44,7 @@ const checksClasses: Record<string, string> = {
 const badgeClass =
   "inline-flex items-center rounded-full border px-2.5 py-[3px] text-[12px] whitespace-nowrap";
 
-/** Lists the project's pull requests from linked GitHub repositories, filtered by state. */
+/** Lists the project's pull requests from linked GitHub repositories, filtered by state; each opens in the reviewer. */
 function PullRequestsPage() {
   const project = useProject();
   const { state } = Route.useSearch();
@@ -134,17 +135,24 @@ function PullRequestRow({
       </span>
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-[10px] gap-y-[4px]">
-          {url ? (
+          <Link
+            to="/$projectSlug/pulls/$pullId"
+            params={{ projectSlug, pullId: String(pull.id) }}
+            className="border-0 bg-none p-0 font-semibold text-[#e4eaf4] hover:text-[#719bff]"
+          >
+            {pull.title}
+          </Link>
+          {url && (
             <a
               href={url}
               target="_blank"
               rel="noreferrer noopener"
-              className="border-0 bg-none p-0 font-semibold text-[#e4eaf4] hover:text-[#719bff]"
+              aria-label={`Open ${pull.repository}#${pull.number} on GitHub`}
+              title="Open on GitHub"
+              className="inline-flex text-[#7d8899] hover:text-[#719bff]"
             >
-              {pull.title}
+              <ExternalLink aria-hidden="true" className="size-3.5" />
             </a>
-          ) : (
-            <strong>{pull.title}</strong>
           )}
           {pull.review_state !== "none" && (
             <span className={`${badgeClass} ${reviewClasses[pull.review_state]}`}>
