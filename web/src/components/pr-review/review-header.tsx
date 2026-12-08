@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import {
   ArrowLeft,
@@ -8,9 +8,11 @@ import {
   Columns2,
   ExternalLink,
   GitMerge,
+  PanelLeft,
   PanelRight,
   Rows3,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 import { webUrl } from "../../lib/format";
 import { pullRequestStateLabel } from "../../lib/pull-requests";
@@ -57,6 +59,8 @@ export function ReviewHeader({
   filesCount,
   issuePanelOpen,
   onToggleIssuePanel,
+  treeOpen,
+  onToggleTree,
   onOpenFinder,
 }: {
   review: PullRequestReview;
@@ -67,14 +71,13 @@ export function ReviewHeader({
   filesCount: number;
   issuePanelOpen: boolean;
   onToggleIssuePanel: () => void;
+  treeOpen: boolean;
+  onToggleTree: () => void;
   onOpenFinder: () => void;
 }) {
   const { pull_request: pull, detail } = review;
   const stateKey = pull.state === "open" && pull.draft ? "draft" : pull.state;
   const diffMode = useReviewStore(store, (state) => state.diffMode);
-  const wrapLines = useReviewStore(store, (state) => state.wrapLines);
-  const hideWhitespace = useReviewStore(store, (state) => state.hideWhitespace);
-  const hideViewed = useReviewStore(store, (state) => state.hideViewed);
   const url = webUrl(pull.url);
 
   return (
@@ -144,10 +147,21 @@ export function ReviewHeader({
           <button
             type="button"
             className={toggleClass}
+            aria-pressed={treeOpen}
+            onClick={onToggleTree}
+            title={treeOpen ? "Hide the file tree" : "Show the file tree"}
+          >
+            <PanelLeft aria-hidden="true" className="size-3.5" />
+            <span className="max-[1280px]:sr-only">Tree</span>
+          </button>
+          <button
+            type="button"
+            className={toggleClass}
             onClick={onOpenFinder}
             title="Find a file (T)"
           >
-            <Search aria-hidden="true" className="size-3.5" /> Files
+            <Search aria-hidden="true" className="size-3.5" />
+            <span className="max-[1280px]:sr-only">Find file</span>
           </button>
           <div role="group" aria-label="Diff layout" className="inline-flex gap-1">
             <button
@@ -157,42 +171,21 @@ export function ReviewHeader({
               onClick={() => setDiffMode(store, "unified")}
               title="Unified (X)"
             >
-              <Rows3 aria-hidden="true" className="size-3.5" /> Unified
+              <Rows3 aria-hidden="true" className="size-3.5" />
+              <span className="max-[1280px]:sr-only">Unified</span>
             </button>
             <button
               type="button"
               className={toggleClass}
               aria-pressed={diffMode === "split"}
               onClick={() => setDiffMode(store, "split")}
-              title="Split (X)"
+              title="Split (X). Narrow windows show one column."
             >
-              <Columns2 aria-hidden="true" className="size-3.5" /> Split
+              <Columns2 aria-hidden="true" className="size-3.5" />
+              <span className="max-[1280px]:sr-only">Split</span>
             </button>
           </div>
-          <button
-            type="button"
-            className={toggleClass}
-            aria-pressed={wrapLines}
-            onClick={() => toggleWrapLines(store)}
-          >
-            Wrap
-          </button>
-          <button
-            type="button"
-            className={toggleClass}
-            aria-pressed={hideWhitespace}
-            onClick={() => toggleHideWhitespace(store)}
-          >
-            Hide whitespace
-          </button>
-          <button
-            type="button"
-            className={toggleClass}
-            aria-pressed={hideViewed}
-            onClick={() => toggleHideViewed(store)}
-          >
-            Hide viewed
-          </button>
+          <ViewOptions store={store} />
           {pull.issue_key && (
             <button
               type="button"
@@ -201,7 +194,8 @@ export function ReviewHeader({
               onClick={onToggleIssuePanel}
               title="Show the linked issue's plan and findings"
             >
-              <PanelRight aria-hidden="true" className="size-3.5" /> Issue
+              <PanelRight aria-hidden="true" className="size-3.5" />
+              <span className="max-[1280px]:sr-only">Issue</span>
             </button>
           )}
         </div>
@@ -211,10 +205,118 @@ export function ReviewHeader({
   );
 }
 
+/**
+ * Closes a header menu on a click outside it and its button, or on Escape. `content` wraps the
+ * menu's children, since the menu itself renders in the top layer.
+ */
+function useDismissMenu(
+  open: boolean,
+  anchor: RefObject<HTMLElement | null>,
+  content: RefObject<HTMLElement | null>,
+  close: () => void,
+) {
+  useEffect(() => {
+    if (!open) return;
+
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!anchor.current?.contains(target) && !content.current?.contains(target)) close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.stopPropagation();
+      close();
+      anchor.current?.focus();
+    };
+
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [open, anchor, content, close]);
+}
+
+/** Wrapping, whitespace, and viewed-file display options, kept in one menu to save room. */
+function ViewOptions({ store }: { store: ReviewStore }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useDismissMenu(open, anchor, content, () => setOpen(false));
+  const wrapLines = useReviewStore(store, (state) => state.wrapLines);
+  const hideWhitespace = useReviewStore(store, (state) => state.hideWhitespace);
+  const hideViewed = useReviewStore(store, (state) => state.hideViewed);
+  const active = [wrapLines, hideWhitespace, hideViewed].filter(Boolean).length;
+  const options = [
+    { label: "Wrap long lines", checked: wrapLines, toggle: () => toggleWrapLines(store) },
+    {
+      label: "Hide whitespace changes",
+      checked: hideWhitespace,
+      toggle: () => toggleHideWhitespace(store),
+    },
+    { label: "Hide viewed files", checked: hideViewed, toggle: () => toggleHideViewed(store) },
+  ];
+
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        className={toggleClass}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-pressed={active > 0}
+        title="View options"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+        <span className="max-[1280px]:sr-only">View</span>
+        {active > 0 && <span className="text-[11px] text-[#9fb6ff]">{active}</span>}
+      </button>
+      {open && (
+        <FloatingMenu
+          anchor={anchor}
+          minWidth={230}
+          onDismiss={() => setOpen(false)}
+          className="rounded-lg border border-[#303641] bg-[#12151a] p-1 shadow-[0_12px_40px_#000a]"
+        >
+          <div ref={content} role="menu" aria-label="View options">
+            {options.map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                role="menuitemcheckbox"
+                aria-checked={option.checked}
+                className="flex w-full items-center gap-2.5 rounded border-0 bg-transparent px-2.5 py-2 text-left text-[13px] text-[#d7dfeb] hover:bg-[#1b2027]"
+                onClick={option.toggle}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`grid size-4 place-items-center rounded border text-[11px] ${
+                    option.checked
+                      ? "border-[#426fff] bg-[#426fff] text-white"
+                      : "border-[#3a414d] text-transparent"
+                  }`}
+                >
+                  ✓
+                </span>
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </FloatingMenu>
+      )}
+    </>
+  );
+}
+
 /** The checks' overall state with a dropdown listing each run. */
 function ChecksSummary({ review }: { review: PullRequestReview }) {
   const [open, setOpen] = useState(false);
   const anchor = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLUListElement>(null);
+  useDismissMenu(open, anchor, content, () => setOpen(false));
   const checks = review.detail.checks;
   const summary = summarizeChecks(checks);
   if (summary === "none") return null;
@@ -250,7 +352,7 @@ function ChecksSummary({ review }: { review: PullRequestReview }) {
           onDismiss={() => setOpen(false)}
           className="rounded-lg border border-[#303641] bg-[#12151a] p-1 shadow-[0_12px_40px_#000a]"
         >
-          <ul className="m-0 max-h-[50vh] list-none overflow-y-auto p-0">
+          <ul ref={content} className="m-0 max-h-[50vh] list-none overflow-y-auto p-0">
             {checks.map((check, index) => {
               const outcome = checkOutcome(check);
               const href = webUrl(check.html_url);
@@ -308,6 +410,8 @@ function MergeButton({
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<MergeMethod | null>(null);
   const anchor = useRef<HTMLButtonElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  useDismissMenu(open, anchor, content, () => setOpen(false));
   const blocker = mergeBlocker(detail);
   const chosen = method && detail.merge_methods.includes(method) ? method : detail.merge_methods[0];
 
@@ -331,38 +435,42 @@ function MergeButton({
           onDismiss={() => setOpen(false)}
           className="rounded-lg border border-[#303641] bg-[#12151a] p-3 shadow-[0_12px_40px_#000a]"
         >
-          <fieldset className="m-0 border-0 p-0">
-            <legend className="mb-2 text-[12px] font-semibold text-[#9ba9bc]">Merge method</legend>
-            {detail.merge_methods.map((item) => (
-              <label
-                key={item}
-                className="flex cursor-pointer items-center gap-2 py-1 text-[13px] text-[#d7dfeb]"
-              >
-                <input
-                  type="radio"
-                  name="merge-method"
-                  checked={item === chosen}
-                  onChange={() => setMethod(item)}
-                  className="accent-[#426fff]"
-                />
-                {mergeMethodLabels[item]}
-              </label>
-            ))}
-          </fieldset>
-          {blocker && <p className="m-0 mt-2 text-[12px] text-[#f2c464]">{blocker}</p>}
-          <button
-            type="button"
-            className={`${primaryButtonClass} mt-3 w-full justify-center`}
-            disabled={writes.merge.isPending || blocker !== null}
-            onClick={() =>
-              writes.merge.mutate(
-                { sha: detail.head_sha, mergeMethod: chosen },
-                { onSuccess: () => setOpen(false) },
-              )
-            }
-          >
-            {writes.merge.isPending ? "Merging…" : mergeMethodLabels[chosen]}
-          </button>
+          <div ref={content}>
+            <fieldset className="m-0 border-0 p-0">
+              <legend className="mb-2 text-[12px] font-semibold text-[#9ba9bc]">
+                Merge method
+              </legend>
+              {detail.merge_methods.map((item) => (
+                <label
+                  key={item}
+                  className="flex cursor-pointer items-center gap-2 py-1 text-[13px] text-[#d7dfeb]"
+                >
+                  <input
+                    type="radio"
+                    name="merge-method"
+                    checked={item === chosen}
+                    onChange={() => setMethod(item)}
+                    className="accent-[#426fff]"
+                  />
+                  {mergeMethodLabels[item]}
+                </label>
+              ))}
+            </fieldset>
+            {blocker && <p className="m-0 mt-2 text-[12px] text-[#f2c464]">{blocker}</p>}
+            <button
+              type="button"
+              className={`${primaryButtonClass} mt-3 w-full justify-center`}
+              disabled={writes.merge.isPending || blocker !== null}
+              onClick={() =>
+                writes.merge.mutate(
+                  { sha: detail.head_sha, mergeMethod: chosen },
+                  { onSuccess: () => setOpen(false) },
+                )
+              }
+            >
+              {writes.merge.isPending ? "Merging…" : mergeMethodLabels[chosen]}
+            </button>
+          </div>
         </FloatingMenu>
       )}
     </>

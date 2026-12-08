@@ -14,6 +14,7 @@ import type { PullRequestFile } from "../lib/pr-diff";
 import { fileViewedStatus, sortFilesLikeTree } from "../lib/pr-file-utils";
 import { createReviewStore, setDiffMode, useReviewStore } from "../lib/pr-review-store";
 import { threadsByPath } from "../lib/pull-request-review";
+import { useMediaQuery } from "../lib/use-media-query";
 import type { Finding } from "../lib/types";
 import { issueFindingsQuery } from "../queries/issue-resources";
 import { meQuery } from "../queries/project";
@@ -67,7 +68,13 @@ function PullRequestReviewPage() {
   const writes = useGitHubWrites(project.key, pullID, pull?.repository ?? "", pull?.number ?? 0);
   const setViewed = useSetFilesViewed(project.key, pullID);
   const [finderOpen, setFinderOpen] = useState(false);
-  const [issuePanelOpen, setIssuePanelOpen] = useState(true);
+  // The tree and the issue panel follow the window's width until the person toggles them.
+  const docksIssuePanel = useMediaQuery("(min-width: 1440px)");
+  const fitsTree = useMediaQuery("(min-width: 900px)");
+  const [issuePanelChoice, setIssuePanelChoice] = useState<boolean | null>(null);
+  const [treeChoice, setTreeChoice] = useState<boolean | null>(null);
+  const issuePanelOpen = issuePanelChoice ?? docksIssuePanel;
+  const treeOpen = treeChoice ?? fitsTree;
 
   const sorted = useMemo(() => sortFilesLikeTree(files.data?.files ?? []), [files.data]);
   const viewedByPath = useMemo(
@@ -172,7 +179,9 @@ function PullRequestReviewPage() {
         access={access}
         filesCount={files.data?.files.length ?? data.pull_request.changed_files}
         issuePanelOpen={issuePanelOpen}
-        onToggleIssuePanel={() => setIssuePanelOpen((open) => !open)}
+        onToggleIssuePanel={() => setIssuePanelChoice(!issuePanelOpen)}
+        treeOpen={treeOpen}
+        onToggleTree={() => setTreeChoice(!treeOpen)}
         onOpenFinder={() => setFinderOpen(true)}
       />
 
@@ -206,8 +215,11 @@ function PullRequestReviewPage() {
       {conversation ? (
         <Conversation review={data} writes={writes} access={access} />
       ) : (
-        <div className="flex min-h-0 flex-1">
-          <aside className="flex w-[300px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[800px]:w-[220px]">
+        <div className="relative flex min-h-0 flex-1">
+          <aside
+            hidden={!treeOpen}
+            className="flex w-[300px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[260px] max-[1100px]:w-[230px]"
+          >
             {files.isPending && <p className="m-3 text-[12.5px] text-[#8a96a8]">Loading files…</p>}
             {files.error && (
               <p role="alert" className="m-3 text-[12.5px] text-[#f2a9ae]">
@@ -272,6 +284,14 @@ function PullRequestReviewPage() {
                   writes={writes}
                   access={access}
                   active={!finderOpen}
+                  linkedIssue={
+                    data.pull_request.issue_key
+                      ? {
+                          issueKey: data.pull_request.issue_key,
+                          pullNumber: data.pull_request.number,
+                        }
+                      : undefined
+                  }
                 />
               </>
             ) : (
@@ -283,7 +303,8 @@ function PullRequestReviewPage() {
             <IssuePanel
               issueKey={data.pull_request.issue_key}
               projectSlug={project.slug}
-              onClose={() => setIssuePanelOpen(false)}
+              overlay={!docksIssuePanel}
+              onClose={() => setIssuePanelChoice(false)}
               onOpenFile={(path) => {
                 if (sorted.some((file) => file.path === path)) select(path);
               }}

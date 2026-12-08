@@ -98,3 +98,49 @@ export function useCreateFinding(issueKey: string, round: number) {
     },
   });
 }
+
+/** A finding to file from a GitHub review thread, with the round summary used if one is opened. */
+export type ThreadFinding = NewFinding & { roundSummary: string };
+
+/**
+ * Files a finding from a GitHub review thread and marks it Fix, so agents pick it up. It joins the
+ * round in progress when there is one; otherwise it opens a round for it and finishes that round
+ * at once, so no review is left in progress.
+ */
+export function useCreateFindingFromThread(issueKey: string) {
+  const client = useQueryClient();
+  const issuePath = `/api/issues/${encodeURIComponent(issueKey)}`;
+
+  return useMutation({
+    mutationFn: async ({ roundSummary, ...input }: ThreadFinding) => {
+      const rounds = await client.fetchQuery({ ...issueReviewRoundsQuery(issueKey), staleTime: 0 });
+      const open = rounds.find((round) => round.finished_at === null);
+      const round =
+        open ?? (await apiWrite<{ round: ReviewRound }>(`${issuePath}/reviews`, "POST", {})).round;
+
+      const { finding } = await apiWrite<{ finding: Finding }>(
+        `${issuePath}/reviews/${round.number}/findings`,
+        "POST",
+        input,
+      );
+      if (!open) {
+        await apiWrite(`${issuePath}/reviews/${round.number}/finish`, "POST", {
+          summary: roundSummary,
+        });
+      }
+
+      return (
+        await apiWrite<{ finding: Finding }>(
+          `${issuePath}/reviews/${round.number}/findings/${finding.number}/status`,
+          "POST",
+          { status: "fix" },
+        )
+      ).finding;
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: findingsQuery.queryKey, exact: true });
+      void client.invalidateQueries({ queryKey: reviewRoundsQuery.queryKey });
+      refreshReviews(client, issueKey);
+    },
+  });
+}

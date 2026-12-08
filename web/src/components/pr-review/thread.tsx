@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { CheckCircle2, ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Bot, CheckCircle2, ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { formatRelative, webUrl } from "../../lib/format";
 import { isOwnComment, type ReviewComment, type ReviewThread } from "../../lib/pull-request-review";
 import { MarkdownView } from "../markdown-view";
 import { buttonClass, CommentBox } from "./comment-box";
+import { ThreadFindingForm } from "./thread-finding-form";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
 const iconButton =
@@ -11,20 +12,24 @@ const iconButton =
 
 /**
  * A GitHub review thread: its comments, a reply box, and Resolve. Resolved threads start folded.
- * `location` names where the thread sits when it is not shown at its line.
+ * `location` names where the thread sits when it is not shown at its line. With `linkedIssue`, the
+ * thread can be filed as a finding on the pull request's issue.
  */
 export function Thread({
   thread,
   writes,
   access,
   location,
+  linkedIssue,
 }: {
   thread: ReviewThread;
   writes: GitHubWrites;
   access: WriteAccess;
   location?: string;
+  linkedIssue?: { issueKey: string; pullNumber: number };
 }) {
   const [open, setOpen] = useState(!thread.is_resolved);
+  const [filing, setFiling] = useState(false);
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
   const first = thread.comments[0];
@@ -62,9 +67,24 @@ export function Thread({
             <CheckCircle2 aria-hidden="true" className="size-3" /> Resolved
           </span>
         )}
+        {linkedIssue && (
+          <button
+            type="button"
+            className={`${buttonClass} ml-auto py-0.5`}
+            aria-expanded={filing}
+            title={`File this thread as a finding on ${linkedIssue.issueKey}`}
+            onClick={() => {
+              setOpen(true);
+              setFiling((value) => !value);
+            }}
+          >
+            <Bot aria-hidden="true" className="size-3.5" />
+            Create finding
+          </button>
+        )}
         <button
           type="button"
-          className={`${buttonClass} ml-auto py-0.5`}
+          className={`${buttonClass} ${linkedIssue ? "" : "ml-auto"} py-0.5`}
           disabled={!access.ready || writes.resolve.isPending}
           title={disabledReason ?? undefined}
           onClick={() =>
@@ -88,6 +108,14 @@ export function Thread({
               />
             ))}
           </ol>
+          {filing && linkedIssue && (
+            <ThreadFindingForm
+              thread={thread}
+              issueKey={linkedIssue.issueKey}
+              pullNumber={linkedIssue.pullNumber}
+              onClose={() => setFiling(false)}
+            />
+          )}
           <div className="border-t border-[#1d2128] px-3 py-2">
             {replying ? (
               <CommentBox

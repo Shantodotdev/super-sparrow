@@ -253,9 +253,9 @@ Shortcuts are defined in `server/internal/keyboard/definitions.json` in a "Pull 
 
 ## 8. Super Sparrow Integration
 
-- **Findings on the diff:** open findings of the linked issue whose `file_path` is in the PR are shown inline at their line, with Fix, Won't fix, and Later (`F`, `W`, `D`, the existing finding shortcuts). A finding whose `commit_sha` is not the PR head is marked "may be outdated".
+- **Findings on the diff:** open findings of the linked issue whose `file_path` is in the PR are shown inline at their line, with Fix, Won't fix, and Later (`F`, `W`, `D`, the existing finding shortcuts).
 - **The linked issue beside the diff:** a collapsible panel with the issue's plan and checklist, so the reviewer checks the code against the plan.
-- **Threads to findings:** a thread's menu offers "Create finding", copying the path, line, commit, and text into a finding on the linked issue, so an agent works on it.
+- **Threads to findings:** a thread's **Create finding** button files it as a finding on the linked issue, with an editable title, severity, and fix, the thread's comments as the problem, and a link back to GitHub as evidence. The finding is marked Fix so an agent works on it. It joins the issue's round in progress, or else gets a round of its own that is finished at once.
 - **Threads for agents (MCP):** a read-only `list_pull_request_threads` tool returns the PR's unresolved threads with path, line, and comments, so Claude Code or Codex can address GitHub comments and report back with `post_fix_summary`. Its arguments and output are documented in `docs/MCP.md`.
 
 ## 9. Security and Boundaries
@@ -274,17 +274,17 @@ Two releases: first a read-only reviewer that is useful on its own, then comment
 
 ### Release 1: read-only reviewer
 
-- [ ] **Phase 1, database and store:** migration `0029`, `github_review.go`, and tests for the migration, project-scoped lookup, viewed files with their events, folder marking, and the human-only rule.
-- [ ] **Phase 2, GitHub reader and webhooks:** `app.go` additions, `pr_cache.go`, `pr_detail.go` (GraphQL with thread pagination, merge base, 3,000-file listing, missing patches, contents, pre-warming), new webhook cases, and tests against a mocked GitHub API.
-- [ ] **Phase 3, HTTP API:** `pr_review_handlers.go`, routes, `docs/API.md`, and API tests.
-- [ ] **Phase 4, workers and store:** the pinned dependencies, worker, pool, file utilities, review store, token styles in `styles.css`, and tests for patch parsing, split pairing, intra-line diffs, rebuilt diffs, and tree sorting.
-- [ ] **Phase 5, review page:** the route, header (without writes), file tree, diff viewer, file finder, shortcuts in `definitions.json`, findings on the diff, the issue panel, the link from the pulls list, live invalidation, and frontend tests.
+- [x] **Phase 1, database and store:** migration `0029`, `github_review.go`, and tests for the migration, project-scoped lookup, viewed files with their events, folder marking, and the human-only rule.
+- [x] **Phase 2, GitHub reader and webhooks:** `app.go` additions, `pr_cache.go`, `pr_detail.go` (GraphQL with thread pagination, merge base, 3,000-file listing, missing patches, contents, pre-warming), new webhook cases, and tests against a mocked GitHub API.
+- [x] **Phase 3, HTTP API:** `pr_review_handlers.go`, routes, `docs/API.md`, and API tests.
+- [x] **Phase 4, workers and store:** the pinned dependencies, worker, pool, file utilities, review store, token styles in `styles.css`, and tests for patch parsing, split pairing, intra-line diffs, rebuilt diffs, and tree sorting.
+- [x] **Phase 5, review page:** the route, header (without writes), file tree, diff viewer, file finder, shortcuts in `definitions.json`, findings on the diff, the issue panel, the link from the pulls list, live invalidation, and frontend tests.
 
 ### Release 2: commenting and merging
 
-- [ ] **Phase 6, `gh` bridge:** `gh_cli.rs` with native confirmations, Rust tests for validation and argument building, and `web/src/lib/gh-cli.ts`.
-- [ ] **Phase 7, writing in the UI:** composer, replies, edits, deletes, resolving, file comments, suggestions, the conversation comment box, merge and close, the account check, "Create finding", and the `list_pull_request_threads` MCP tool.
-- [ ] **Phase 8, documentation:** `docs/SRS.md` (requirements and data model), `docs/PLAN.md`, `docs/API.md`, `docs/MCP.md`, and the webhook event in `docs/DEPLOYMENT.md`.
+- [x] **Phase 6, `gh` bridge:** `gh_cli.rs` with native confirmations, Rust tests for validation and argument building, and `web/src/lib/gh-cli.ts`.
+- [x] **Phase 7, writing in the UI:** composer, replies, edits, deletes, resolving, file comments, suggestions, the conversation comment box, merge and close, the account check, "Create finding", and the `list_pull_request_threads` MCP tool.
+- [x] **Phase 8, documentation:** `docs/SRS.md` (requirements and data model), `docs/PLAN.md`, `docs/API.md`, `docs/MCP.md`, and the webhook event in `docs/DEPLOYMENT.md`.
 
 ## 11. Verification
 

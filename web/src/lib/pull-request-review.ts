@@ -153,3 +153,42 @@ export function threadAnchor(
 export function isOwnComment(comment: ReviewComment, login: string | null | undefined): boolean {
   return !!login && comment.author_login.toLowerCase() === login.toLowerCase();
 }
+
+const maxFindingTitle = 120;
+
+/**
+ * A finding title taken from a thread's first comment: its first line of prose, with Markdown
+ * markers and suggestion blocks left out, cut to a readable length. Empty when it has no prose.
+ */
+export function findingTitleFromThread(thread: ReviewThread): string {
+  const body = thread.comments[0]?.body ?? "";
+  let inFence = false;
+
+  for (const raw of body.split("\n")) {
+    const line = raw.trim();
+    if (line.startsWith("```")) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+
+    const text = line
+      .replace(/^(#{1,6}\s+|>\s*|[-*+]\s+|\d+\.\s+)/, "")
+      .replace(/[*_`~]/g, "")
+      .trim();
+    if (text === "") continue;
+
+    return text.length > maxFindingTitle
+      ? `${text.slice(0, maxFindingTitle - 1).trimEnd()}…`
+      : text;
+  }
+
+  return "";
+}
+
+/** The thread's comments as a finding's problem text, each under its author's login. */
+export function findingProblemFromThread(thread: ReviewThread): string {
+  return thread.comments
+    .map((comment) => `@${comment.author_login} on GitHub:\n\n${comment.body.trim()}`)
+    .join("\n\n---\n\n");
+}

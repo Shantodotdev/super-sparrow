@@ -46,6 +46,7 @@ import { Thread } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
 const EXPAND_STEP = 20;
+const MIN_SPLIT_WIDTH = 720;
 
 const rowHeights: Record<DiffRow["type"], number> = {
   hunk: 30,
@@ -73,6 +74,8 @@ type Props = {
   access: WriteAccess;
   /** Whether keyboard shortcuts for lines apply, false while another view has the keyboard. */
   active: boolean;
+  /** The pull request's linked issue, which threads can be filed on as findings. */
+  linkedIssue?: { issueKey: string; pullNumber: number };
 };
 
 /**
@@ -132,6 +135,7 @@ function LoadedDiff({
   writes,
   access,
   active,
+  linkedIssue,
 }: Props) {
   const client = useQueryClient();
   const diffMode = useReviewStore(store, (state) => state.diffMode);
@@ -235,13 +239,27 @@ function LoadedDiff({
   const lineComposer =
     composer?.path === file.path && composer.subjectType === "line" ? composer : null;
 
+  const scroller = useRef<HTMLDivElement>(null);
+  const [paneWidth, setPaneWidth] = useState(0);
+  useEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setPaneWidth(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  // Two columns of code are unreadable in a narrow pane, so it shows one until it widens.
+  const layout =
+    diffMode === "split" && paneWidth > 0 && paneWidth < MIN_SPLIT_WIDTH ? "unified" : diffMode;
+
   const rows = useMemo<DiffRow[]>(() => {
     if (!diff.data) return [];
     const gaps = skipGaps(diff.data.hunks, headLineCount);
     const body = buildRows({
       hunks: diff.data.hunks,
       gaps,
-      mode: diffMode,
+      mode: layout,
       expanded: expanded ?? {},
       contextFor: (gap: Gap, from: number, to: number) =>
         headText === null ? null : contextLines(null, headText, gap, from, to),
@@ -256,7 +274,7 @@ function LoadedDiff({
     return [...top, ...body];
   }, [
     diff.data,
-    diffMode,
+    layout,
     expanded,
     headText,
     headLineCount,
@@ -269,16 +287,6 @@ function LoadedDiff({
   const lineIndexes = useMemo(() => lineRowIndexes(rows), [rows]);
   const hunkIndexes = useMemo(() => hunkRowIndexes(rows), [rows]);
   const noteIndexes = useMemo(() => noteRowIndexes(rows), [rows]);
-
-  const scroller = useRef<HTMLDivElement>(null);
-  const [paneWidth, setPaneWidth] = useState(0);
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
-    const observer = new ResizeObserver(() => setPaneWidth(element.clientWidth));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   const virtualizer = useVirtualizer({
     count: rows.length,
@@ -341,7 +349,7 @@ function LoadedDiff({
     }
     return longest;
   }, [diff.data]);
-  const scrollsSideways = diffMode === "unified" && !wrapLines;
+  const scrollsSideways = layout === "unified" && !wrapLines;
 
   const renderRow = (row: DiffRow, index: number) => {
     const focused = index === focusedRow;
@@ -358,6 +366,9 @@ function LoadedDiff({
             hidden={row.hidden}
             canExpand={file.status !== "removed"}
             onExpand={(edge) => expandGap(store, file.sha, row.gap.beforeHunk, edge, EXPAND_STEP)}
+            onExpandAll={() =>
+              expandGap(store, file.sha, row.gap.beforeHunk, "top", Number.POSITIVE_INFINITY)
+            }
           />
         );
       case "line":
@@ -420,6 +431,7 @@ function LoadedDiff({
                 thread={thread}
                 writes={writes}
                 access={access}
+                linkedIssue={linkedIssue}
                 location={
                   thread.subject_type === "file"
                     ? "File comment"
@@ -542,10 +554,12 @@ function GapRow({
   hidden,
   canExpand,
   onExpand,
+  onExpandAll,
 }: {
   hidden: number | null;
   canExpand: boolean;
   onExpand: (edge: "top" | "bottom") => void;
+  onExpandAll: () => void;
 }) {
   return (
     <div className="flex h-[30px] items-center gap-2 bg-[#0f1216] px-3 text-[12px] text-[#7d8899]">
@@ -574,6 +588,15 @@ function GapRow({
       <span>
         {hidden === null ? "More lines" : `${hidden} hidden line${hidden === 1 ? "" : "s"}`}
       </span>
+      {canExpand && (hidden === null || hidden > EXPAND_STEP) ? (
+        <button
+          type="button"
+          className="rounded border-0 bg-transparent px-1.5 py-0.5 text-[12px] text-[#8fb0e8] hover:bg-[#1b2027] hover:text-[#c9dafb]"
+          onClick={onExpandAll}
+        >
+          Show all
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -675,7 +698,7 @@ function UnifiedLine({
         {markers[line.kind]}
       </span>
       <code
-        className={`min-w-0 flex-1 pr-4 text-[#d7dfeb] ${wrap ? "break-all whitespace-pre-wrap" : "whitespace-pre"}`}
+        className={`min-w-0 flex-1 pr-4 text-[#d7dfeb] ${wrap ? "wrap-anywhere whitespace-pre-wrap" : "whitespace-pre"}`}
       >
         <Tokens tokens={line.tokens} text={line.text} kind={line.kind} />
       </code>
@@ -709,7 +732,7 @@ function SplitLine({
         <span className="w-5 shrink-0 text-center text-[#7d8899] select-none">
           {line ? markers[kind] : ""}
         </span>
-        <code className="min-w-0 flex-1 pr-3 break-all whitespace-pre-wrap text-[#d7dfeb]">
+        <code className="min-w-0 flex-1 pr-3 wrap-anywhere whitespace-pre-wrap text-[#d7dfeb]">
           {line && <Tokens tokens={line.tokens} text={line.text} kind={kind} />}
         </code>
       </div>

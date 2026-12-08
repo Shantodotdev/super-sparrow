@@ -13,11 +13,14 @@ import { SeverityBadge } from "../severity-badge";
 export function IssuePanel({
   issueKey,
   projectSlug,
+  overlay,
   onClose,
   onOpenFile,
 }: {
   issueKey: string;
   projectSlug: string;
+  /** Float over the diff instead of taking room beside it, for narrow windows. */
+  overlay: boolean;
   onClose: () => void;
   onOpenFile: (path: string) => void;
 }) {
@@ -30,7 +33,12 @@ export function IssuePanel({
   return (
     <aside
       aria-label="Linked issue"
-      className="flex w-[360px] shrink-0 flex-col border-l border-[#1d2128] bg-[#0d0f12] max-[1100px]:hidden"
+      className={`flex w-[340px] max-w-[85%] shrink-0 flex-col border-l border-[#1d2128] bg-[#0d0f12] ${
+        overlay ? "absolute inset-y-0 right-0 z-20 shadow-[-16px_0_40px_#000a]" : ""
+      }`}
+      onKeyDown={(event) => {
+        if (overlay && event.key === "Escape") onClose();
+      }}
     >
       <header className="flex items-center gap-2 border-b border-[#1d2128] px-3 py-2">
         <Link
@@ -63,7 +71,9 @@ export function IssuePanel({
                 >
                   <div className="flex items-center gap-1.5 text-[12px]">
                     <SeverityBadge value={finding.severity} />
-                    <span className="text-[#8a96a8]">{finding.label}</span>
+                    <span className="text-[#8a96a8]">
+                      Round {finding.round} · {finding.label}
+                    </span>
                   </div>
                   <p className="m-0 mt-1 text-[12.5px] text-[#e3e9f2]">{finding.title}</p>
                   {finding.file_path && (

@@ -1,6 +1,18 @@
 @import "tailwindcss";
 @import "./components/issue-plan.css";
 
+/* The sidebar's icon rail: narrow windows, and the pull request reviewer, which needs the room. */
+@custom-variant rail {
+  @media (max-width: 700px) {
+    @slot;
+  }
+  @media (max-width: 1100px) {
+    :root:has(.pr-review) & {
+      @slot;
+    }
+  }
+}
+
 @font-face {
   font-family: Inter;
   src: url("./assets/inter-variable.ttf") format("truetype");

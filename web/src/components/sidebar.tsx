@@ -16,11 +16,11 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="z-1 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 max-[700px]:w-[66px] max-[700px]:basis-[66px] max-[700px]:px-[8px] max-[700px]:py-[20px]">
-        <div className="flex items-center justify-center px-[13px] max-[700px]:px-[5px]">
+      <aside className="z-1 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 rail:w-[66px] rail:basis-[66px] rail:px-[8px] rail:py-[20px]">
+        <div className="flex items-center justify-center px-[13px] rail:px-[5px]">
           <img
             src="/logo.png"
-            className="h-[64px] w-[64px] flex-none max-[700px]:h-[40px] max-[700px]:w-[40px]"
+            className="h-[64px] w-[64px] flex-none rail:h-[40px] rail:w-[40px]"
             alt=""
           />
         </div>
@@ -38,7 +38,7 @@ export function Sidebar() {
             active={section === "activity" && !projectSlug}
           />
           <div className="mx-[15px] mt-[25px] mb-[12px] flex items-center justify-between text-[13px] text-[#9ba9be]">
-            <span className="max-[700px]:hidden">Projects</span>
+            <span className="rail:hidden">Projects</span>
             <button
               aria-label="Add project"
               className="border-0 bg-transparent p-1"
@@ -52,7 +52,7 @@ export function Sidebar() {
             return (
               <section key={project.id} aria-label={`${project.name} project`}>
                 <button
-                  className="flex h-[34px] w-full items-center gap-[12px] rounded-[6px] border-0 bg-transparent px-[15px] text-left transition-colors duration-160 hover:bg-[#20252d] max-[700px]:p-[10px] max-[700px]:text-[0px]"
+                  className="flex h-[34px] w-full items-center gap-[12px] rounded-[6px] border-0 bg-transparent px-[15px] text-left transition-colors duration-160 hover:bg-[#20252d] rail:p-[10px] rail:text-[0px]"
                   aria-expanded={expanded}
                   aria-controls={`project-nav-${project.id}`}
                   onClick={() =>
@@ -63,18 +63,18 @@ export function Sidebar() {
                 >
                   <Icon
                     name="folder"
-                    className="project-logo text-[20px] text-[#7890ff] max-[700px]:text-[20px]"
+                    className="project-logo text-[20px] text-[#7890ff] rail:text-[20px]"
                   />
                   <strong>{project.name}</strong>
                   <Icon
                     name={expanded ? "chevron-down" : "chevron-right"}
-                    className="ml-auto text-[#a5b1c2] max-[700px]:hidden"
+                    className="ml-auto text-[#a5b1c2] rail:hidden"
                   />
                 </button>
                 {expanded && (
                   <div
                     id={`project-nav-${project.id}`}
-                    className="ml-[16px] max-[700px]:ml-0 [&_a]:pl-[20px] max-[700px]:[&_a]:p-0"
+                    className="ml-[16px] rail:ml-0 [&_a]:pl-[20px] rail:[&_a]:p-0"
                   >
                     <NavItem
                       to="/$projectSlug/issues"
