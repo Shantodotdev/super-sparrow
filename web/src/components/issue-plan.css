@@ -217,3 +217,19 @@
   color: #8999ad;
   pointer-events: none;
 }
+
+/* Pull request comments are short, so they size to their text in the reviewer's denser type. */
+.pr-comment-body .tiptap {
+  min-height: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #d0d8e4;
+}
+
+.pr-comment-body .tiptap > :last-child {
+  margin-bottom: 0;
+}
+
+.pr-comment-body p {
+  margin: 0.4em 0;
+}

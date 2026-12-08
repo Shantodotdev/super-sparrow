@@ -457,10 +457,11 @@ fn line_comment_call(
                 return Err("start_side needs start_line".to_string());
             }
 
+            // GitHub refuses `subject_type: "line"` although its documentation lists it; a line
+            // comment is one that names a line.
             let mut payload = json!({
                 "commit_id": commit_id,
                 "path": path,
-                "subject_type": "line",
                 "line": line,
                 "body": body,
             });
@@ -760,7 +761,7 @@ mod tests {
         assert_eq!(
             input_json(&call),
             json!({
-                "commit_id": HASH, "path": "a.rs", "subject_type": "line", "line": 10,
+                "commit_id": HASH, "path": "a.rs", "line": 10,
                 "side": "RIGHT", "start_line": 8, "start_side": "RIGHT", "body": "hi",
             })
         );
@@ -780,7 +781,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             input_json(&single),
-            json!({ "commit_id": HASH, "path": "a.rs", "subject_type": "line", "line": 3, "body": "hi" })
+            json!({ "commit_id": HASH, "path": "a.rs", "line": 3, "body": "hi" })
         );
     }
 
