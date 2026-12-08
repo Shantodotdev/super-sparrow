@@ -26,6 +26,9 @@ export function Conversation({
   const { detail } = review;
   const [text, setText] = useState("");
   const login = access.ready ? access.login : null;
+  // GitHub wraps every single diff comment in a "commented" review with no text; only reviews
+  // that decided something or said something are worth listing.
+  const reviews = detail.reviews.filter((item) => item.state !== "commented" || item.body.trim());
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -47,9 +50,9 @@ export function Conversation({
           </div>
         </section>
 
-        {detail.reviews.length > 0 && (
+        {reviews.length > 0 && (
           <ul aria-label="Reviews" className="m-0 mt-5 list-none space-y-2 p-0">
-            {detail.reviews.map((item) => (
+            {reviews.map((item) => (
               <li
                 key={item.id}
                 className="rounded-lg border border-[#20242b] bg-[#0d0f12] px-4 py-2.5 text-[12.5px] text-[#9ba9bc]"
