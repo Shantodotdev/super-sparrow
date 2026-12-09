@@ -129,6 +129,9 @@ func (f *frontend) serveShell(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, ShellFile, info.ModTime(), bytes.NewReader(shell))
 }
 
+// githubAvatarOrigin is where GitHub serves the account pictures shown on pull requests.
+const githubAvatarOrigin = "https://avatars.githubusercontent.com"
+
 // contentSecurityPolicy allows the app's own files and, by their SHA-256 hashes, the inline
 // scripts in shell, which TanStack Start writes at build time. Hashing them when the page is
 // served keeps the policy right after every build without listing them by hand.
@@ -145,9 +148,9 @@ func contentSecurityPolicy(shell []byte, objectOrigin string) string {
 		scripts = append(scripts, "'sha256-"+base64.StdEncoding.EncodeToString(sum[:])+"'")
 	}
 
-	return fmt.Sprintf("default-src 'self'; script-src %[1]s; style-src 'self'; img-src 'self' data: blob: %[2]s; media-src 'self' %[2]s; font-src 'self'; "+
+	return fmt.Sprintf("default-src 'self'; script-src %[1]s; style-src 'self'; img-src 'self' data: blob: %[2]s %[3]s; media-src 'self' %[2]s; font-src 'self'; "+
 		"connect-src 'self' %[2]s ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
-		strings.Join(scripts, " "), objectOrigin)
+		strings.Join(scripts, " "), objectOrigin, githubAvatarOrigin)
 }
 
 // hiddenPath reports whether any part of name starts with a dot, such as .env, which is never served.

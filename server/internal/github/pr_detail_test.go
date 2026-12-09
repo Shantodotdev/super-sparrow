@@ -44,7 +44,7 @@ func comparison(sha string) map[string]any {
 
 func commentNode(id int, body string) map[string]any {
 	return map[string]any{
-		"databaseId": id, "id": fmt.Sprintf("C_%d", id), "author": map[string]any{"login": "rev", "avatarUrl": "https://avatars.example/rev"},
+		"databaseId": id, "id": fmt.Sprintf("C_%d", id), "author": map[string]any{"login": "rev", "name": "Rev Reviewer", "avatarUrl": "https://avatars.example/rev"},
 		"body": body, "createdAt": baseTime.Format(time.RFC3339), "updatedAt": baseTime.Format(time.RFC3339), "url": fmt.Sprintf("https://github.com/acme/widgets/pull/3#discussion_r%d", id),
 	}
 }
@@ -147,7 +147,7 @@ func TestPullRequestDetailFollowsEveryPageAndMapsGitHubsFields(t *testing.T) {
 	if first := detail.Threads[0]; len(first.Comments) != 105 || first.Side != "RIGHT" || first.SubjectType != "line" || first.Line == nil || *first.Line != 1 || first.StartLine != nil || first.StartSide != nil {
 		t.Fatalf("first thread = %+v with %d comments", first, len(first.Comments))
 	}
-	if len(detail.Comments) != 101 || detail.Comments[100].ID != 5000 || detail.Comments[0].AuthorLogin != "rev" || detail.Comments[0].AuthorAvatarURL == "" || detail.Comments[0].NodeID != "C_4000" {
+	if len(detail.Comments) != 101 || detail.Comments[100].ID != 5000 || detail.Comments[0].AuthorLogin != "rev" || detail.Comments[0].AuthorName != "Rev Reviewer" || detail.Comments[0].AuthorAvatarURL == "" || detail.Comments[0].NodeID != "C_4000" {
 		t.Fatalf("conversation comments = %d", len(detail.Comments))
 	}
 	if len(detail.Reviews) != 1 || detail.Reviews[0].State != "approved" || detail.Reviews[0].ID != 77 || detail.Reviews[0].AuthorLogin != "olive" {

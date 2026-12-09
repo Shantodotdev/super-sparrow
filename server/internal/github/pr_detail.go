@@ -35,6 +35,7 @@ var commitSHAPattern = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // PullRequestDetail is what the reviewer shows around a pull request's diff: its description, the
 // commits it compares, whether it can merge, and the discussion on it.
 type PullRequestDetail struct {
+	Author       Author          `json:"author"`
 	Body         string          `json:"body"`
 	BaseSHA      string          `json:"base_sha"`
 	HeadSHA      string          `json:"head_sha"`
@@ -68,6 +69,7 @@ type Comment struct {
 	ID              int64     `json:"id"`
 	NodeID          string    `json:"node_id"`
 	AuthorLogin     string    `json:"author_login"`
+	AuthorName      string    `json:"author_name"`
 	AuthorAvatarURL string    `json:"author_avatar_url"`
 	Body            string    `json:"body"`
 	CreatedAt       time.Time `json:"created_at"`
@@ -77,12 +79,22 @@ type Comment struct {
 
 // ReviewSummary is a submitted review.
 type ReviewSummary struct {
-	ID          int64     `json:"id"`
-	AuthorLogin string    `json:"author_login"`
-	State       string    `json:"state"`
-	Body        string    `json:"body"`
-	SubmittedAt time.Time `json:"submitted_at"`
-	HTMLURL     string    `json:"html_url"`
+	ID              int64     `json:"id"`
+	AuthorLogin     string    `json:"author_login"`
+	AuthorName      string    `json:"author_name"`
+	AuthorAvatarURL string    `json:"author_avatar_url"`
+	State           string    `json:"state"`
+	Body            string    `json:"body"`
+	SubmittedAt     time.Time `json:"submitted_at"`
+	HTMLURL         string    `json:"html_url"`
+}
+
+// Author is a GitHub account as shown to people. Name is empty when the account has none, and
+// for bots.
+type Author struct {
+	Login     string `json:"login"`
+	Name      string `json:"name"`
+	AvatarURL string `json:"avatar_url"`
 }
 
 // Check is a check run or commit status on the pull request's head.
@@ -523,6 +535,7 @@ type connection[T any] struct {
 
 type graphQLAuthor struct {
 	Login     string `json:"login"`
+	Name      string `json:"name"`
 	AvatarURL string `json:"avatarUrl"`
 }
 
@@ -562,6 +575,7 @@ type graphQLReview struct {
 // graphQLPull is the part of a pull request the detail query reads. A page query fills only the
 // connection it asked for.
 type graphQLPull struct {
+	Author           *graphQLAuthor              `json:"author"`
 	Body             string                      `json:"body"`
 	BaseRefOid       string                      `json:"baseRefOid"`
 	HeadRefOid       string                      `json:"headRefOid"`
@@ -592,16 +606,17 @@ type graphQLAnswer struct {
 }
 
 const (
-	commentFields = `databaseId id author { login avatarUrl } body createdAt updatedAt url`
+	authorFields  = `author { login avatarUrl ... on User { name } }`
+	commentFields = `databaseId id ` + authorFields + ` body createdAt updatedAt url`
 	threadFields  = `id path line startLine originalLine diffSide startDiffSide subjectType isResolved isOutdated
 		comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { ` + commentFields + ` } }`
-	reviewFields = `databaseId author { login } state body submittedAt url`
+	reviewFields = `databaseId ` + authorFields + ` state body submittedAt url`
 
 	detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
 		repository(owner: $owner, name: $name) {
 			mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed
 			pullRequest(number: $number) {
-				body baseRefOid headRefOid mergeable mergeStateStatus
+				` + authorFields + ` body baseRefOid headRefOid mergeable mergeStateStatus
 				reviewThreads(first: 100) { pageInfo { hasNextPage endCursor } nodes { ` + threadFields + ` } }
 				comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { ` + commentFields + ` } }
 				reviews(first: 100) { pageInfo { hasNextPage endCursor } nodes { ` + reviewFields + ` } }
@@ -729,6 +744,7 @@ func (s *Service) fetchDetail(ctx context.Context, repository store.GitHubReposi
 	}
 
 	detail := &PullRequestDetail{
+		Author:       toAuthor(pull.Author),
 		Body:         pull.Body,
 		BaseSHA:      pull.BaseRefOid,
 		HeadSHA:      pull.HeadRefOid,
@@ -753,9 +769,11 @@ func (s *Service) fetchDetail(ctx context.Context, repository store.GitHubReposi
 		if review.DatabaseID == 0 || strings.EqualFold(review.State, "pending") || review.SubmittedAt == nil {
 			continue
 		}
+		author := toAuthor(review.Author)
 		detail.Reviews = append(detail.Reviews, ReviewSummary{
-			ID: review.DatabaseID, AuthorLogin: authorLogin(review.Author), State: strings.ToLower(review.State),
-			Body: review.Body, SubmittedAt: *review.SubmittedAt, HTMLURL: review.URL,
+			ID: review.DatabaseID, AuthorLogin: author.Login, AuthorName: author.Name, AuthorAvatarURL: author.AvatarURL,
+			State: strings.ToLower(review.State),
+			Body:  review.Body, SubmittedAt: *review.SubmittedAt, HTMLURL: review.URL,
 		})
 	}
 
@@ -823,11 +841,12 @@ func (s *Service) convertThread(ctx context.Context, repository store.GitHubRepo
 	}, nil
 }
 
-func authorLogin(author *graphQLAuthor) string {
+// toAuthor converts a GraphQL author, naming a deleted account "ghost" as GitHub does.
+func toAuthor(author *graphQLAuthor) Author {
 	if author == nil || author.Login == "" {
-		return "ghost"
+		return Author{Login: "ghost"}
 	}
-	return author.Login
+	return Author{Login: author.Login, Name: author.Name, AvatarURL: author.AvatarURL}
 }
 
 // convertComments converts GraphQL comments, leaving out the empty nodes GitHub sends for
@@ -838,12 +857,10 @@ func convertComments(comments []graphQLComment) []Comment {
 		if comment.ID == "" {
 			continue
 		}
-		avatar := ""
-		if comment.Author != nil {
-			avatar = comment.Author.AvatarURL
-		}
+		author := toAuthor(comment.Author)
 		converted = append(converted, Comment{
-			ID: comment.DatabaseID, NodeID: comment.ID, AuthorLogin: authorLogin(comment.Author), AuthorAvatarURL: avatar,
+			ID: comment.DatabaseID, NodeID: comment.ID,
+			AuthorLogin: author.Login, AuthorName: author.Name, AuthorAvatarURL: author.AvatarURL,
 			Body: comment.Body, CreatedAt: comment.CreatedAt, UpdatedAt: comment.UpdatedAt, HTMLURL: comment.URL,
 		})
 	}

@@ -92,7 +92,7 @@ func TestShellPageAllowsOnlyItsOwnInlineScripts(t *testing.T) {
 	want := "script-src 'self' 'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "';"
 	if response.Code != http.StatusOK || !strings.Contains(policy, want) || strings.Contains(policy, "unsafe-inline") ||
 		!strings.Contains(policy, "frame-ancestors 'none'") ||
-		!strings.Contains(policy, "img-src 'self' data: blob: "+objectOrigin+";") ||
+		!strings.Contains(policy, "img-src 'self' data: blob: "+objectOrigin+" https://avatars.githubusercontent.com;") ||
 		!strings.Contains(policy, "media-src 'self' "+objectOrigin+";") ||
 		!strings.Contains(policy, "connect-src 'self' "+objectOrigin+" ") {
 		t.Fatalf("status %d, policy %q, want %q in it", response.Code, policy, want)
