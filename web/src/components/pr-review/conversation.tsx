@@ -36,104 +36,113 @@ export function Conversation({
   onOpenFile: (path: string) => void;
 }) {
   const { detail } = review;
-  const opener = authorName(detail.author.name, detail.author.login);
   const [text, setText] = useState("");
   const login = access.ready ? access.login : null;
   const timeline = conversationTimeline(detail);
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto max-w-[860px] px-6 py-6">
-        <div className="mb-5">
-          <CommentBox
-            value={text}
-            onChange={setText}
-            placeholder="Comment on this pull request"
-            submitLabel="Comment"
-            autoFocus={false}
-            pending={writes.comment.isPending}
-            disabledReason={access.ready ? null : access.reason}
-            onSubmit={() => writes.comment.mutate(text, { onSuccess: () => setText("") })}
-          />
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain min-[1100px]:overflow-hidden">
+      <div className="grid min-[1100px]:h-full min-[1100px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div className="min-w-0 px-6 py-6 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain min-[1100px]:border-r min-[1100px]:border-[#1d2128]">
+          <DescriptionCard review={review} />
         </div>
-
-        <section
-          aria-label="Description"
-          className="rounded-xl border border-[#262c37] bg-[#12151b]"
-        >
-          <header className="flex items-center gap-2.5 border-b border-[#1d2128] px-4 py-2.5 text-[14px] text-[#b6c2d3]">
-            <GitHubAvatar name={opener} url={detail.author.avatar_url} className="size-9" />
-            <strong className="text-white">{opener}</strong> opened{" "}
-            {formatRelative(review.pull_request.opened_at)}
-          </header>
-          <div className="px-4 py-3">
-            {detail.body.trim() ? (
-              <MarkdownView markdown={detail.body} className="pr-comment-body text-[14px]" />
-            ) : (
-              <p className="m-0 text-[14px] text-[#a7b3c5]">No description.</p>
-            )}
+        <div className="min-w-0 px-6 py-6 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain">
+          <div className="mb-5">
+            <CommentBox
+              value={text}
+              onChange={setText}
+              placeholder="Comment on this pull request"
+              submitLabel="Comment"
+              autoFocus={false}
+              pending={writes.comment.isPending}
+              disabledReason={access.ready ? null : access.reason}
+              onSubmit={() => writes.comment.mutate(text, { onSuccess: () => setText("") })}
+            />
           </div>
-        </section>
 
-        <ol aria-label="Timeline" className="m-0 mt-5 list-none space-y-4 p-0">
-          {timeline.map((item) => {
-            if (item.kind === "comment") {
-              return (
-                <li key={`c:${item.comment.id}`}>
-                  <ul className="m-0 list-none rounded-xl border border-[#262c37] bg-[#12151b] p-0 py-1">
-                    <CommentItem
-                      comment={item.comment}
-                      kind="issue"
-                      own={isOwnComment(item.comment, login)}
+          <ol aria-label="Timeline" className="m-0 list-none space-y-4 p-0">
+            {timeline.map((item) => {
+              if (item.kind === "comment") {
+                return (
+                  <li key={`c:${item.comment.id}`}>
+                    <ul className="m-0 list-none rounded-xl border border-[#262c37] bg-[#12151b] p-0 py-1">
+                      <CommentItem
+                        comment={item.comment}
+                        kind="issue"
+                        own={isOwnComment(item.comment, login)}
+                        writes={writes}
+                      />
+                    </ul>
+                  </li>
+                );
+              }
+              if (item.kind === "thread") {
+                return (
+                  <li key={`t:${item.thread.id}`}>
+                    <Thread
+                      thread={item.thread}
                       writes={writes}
+                      access={access}
+                      card={threadCard(item.thread, onOpenFile)}
                     />
-                  </ul>
-                </li>
-              );
-            }
-            if (item.kind === "thread") {
-              return (
-                <li key={`t:${item.thread.id}`}>
-                  <Thread
-                    thread={item.thread}
-                    writes={writes}
-                    access={access}
-                    card={threadCard(item.thread, onOpenFile)}
-                  />
-                </li>
-              );
-            }
+                  </li>
+                );
+              }
 
-            const reviewer = authorName(item.review.author_name, item.review.author_login);
-            return (
-              <li key={`r:${item.review.id}`} className="px-1 text-[14px] text-[#b6c2d3]">
-                <div className="flex items-center gap-2.5">
-                  <GitHubAvatar
-                    name={reviewer}
-                    url={item.review.author_avatar_url}
-                    className="size-8"
-                  />
-                  <span>
-                    <strong className="text-white">{reviewer}</strong>{" "}
-                    {reviewStateLabels[item.review.state] ?? item.review.state} ·{" "}
-                    {formatRelative(item.review.submitted_at)}
-                  </span>
-                </div>
-                {item.review.body.trim() && (
-                  <MarkdownView
-                    markdown={item.review.body}
-                    className="pr-comment-body mt-2 text-[14px]"
-                  />
-                )}
-              </li>
-            );
-          })}
-        </ol>
-        {timeline.length === 0 && (
-          <p className="m-0 text-[14px] text-[#a7b3c5]">No comments yet.</p>
-        )}
+              const reviewer = authorName(item.review.author_name, item.review.author_login);
+              return (
+                <li key={`r:${item.review.id}`} className="px-1 text-[14px] text-[#b6c2d3]">
+                  <div className="flex items-center gap-2.5">
+                    <GitHubAvatar
+                      name={reviewer}
+                      url={item.review.author_avatar_url}
+                      className="size-8"
+                    />
+                    <span>
+                      <strong className="text-white">{reviewer}</strong>{" "}
+                      {reviewStateLabels[item.review.state] ?? item.review.state} ·{" "}
+                      {formatRelative(item.review.submitted_at)}
+                    </span>
+                  </div>
+                  {item.review.body.trim() && (
+                    <MarkdownView
+                      markdown={item.review.body}
+                      className="pr-comment-body mt-2 text-[14px]"
+                    />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {timeline.length === 0 && (
+            <p className="m-0 text-[14px] text-[#a7b3c5]">No comments yet.</p>
+          )}
+        </div>
       </div>
     </div>
+  );
+}
+
+/** The pull request's description, headed by who opened it and when. */
+function DescriptionCard({ review }: { review: PullRequestReview }) {
+  const { detail } = review;
+  const opener = authorName(detail.author.name, detail.author.login);
+
+  return (
+    <section aria-label="Description" className="rounded-xl border border-[#262c37] bg-[#12151b]">
+      <header className="flex items-center gap-2.5 border-b border-[#1d2128] px-4 py-2.5 text-[14px] text-[#b6c2d3]">
+        <GitHubAvatar name={opener} url={detail.author.avatar_url} className="size-9" />
+        <strong className="text-white">{opener}</strong> opened{" "}
+        {formatRelative(review.pull_request.opened_at)}
+      </header>
+      <div className="px-4 py-3">
+        {detail.body.trim() ? (
+          <MarkdownView markdown={detail.body} className="pr-comment-body text-[14px]" />
+        ) : (
+          <p className="m-0 text-[14px] text-[#a7b3c5]">No description.</p>
+        )}
+      </div>
+    </section>
   );
 }
 

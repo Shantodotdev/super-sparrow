@@ -306,9 +306,14 @@ export function PullRequestSkeleton({ conversation }: { conversation: boolean })
         <Bone className="h-5 w-28" />
       </div>
       {conversation ? (
-        <div className="mx-auto w-full max-w-[860px] px-6 py-6">
-          <Bone className="mb-6 h-28 w-full rounded-xl" />
-          <CommentsSkeleton />
+        <div className="grid w-full min-[1100px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+          <div className="px-6 py-6 min-[1100px]:border-r min-[1100px]:border-[#1d2128]">
+            <Bone className="h-48 w-full rounded-xl" />
+          </div>
+          <div className="px-6 py-6">
+            <Bone className="mb-6 h-28 w-full rounded-xl" />
+            <CommentsSkeleton />
+          </div>
         </div>
       ) : (
         <div className="flex min-h-0 flex-1">
