@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { MessageSquare } from "lucide-react";
 import type { PullRequestFile, ViewedFile } from "../../lib/pr-diff";
 import { fileViewedStatus, fuzzyMatch } from "../../lib/pr-file-utils";
-import { FileTypeIcon } from "../file-type-icon";
+import { MaterialIcon } from "./material-icon";
 import { Modal } from "../modal";
 
 const MAX_RESULTS = 60;
@@ -112,7 +112,7 @@ export function FileFinder({
                 onClick={() => choose(file.path)}
                 className={`flex w-full items-center gap-2 rounded-md border-0 px-3 py-1.5 text-left text-[14px] ${index === active ? "bg-[#1a2133] text-white" : "bg-transparent text-[#c5cfdd]"}`}
               >
-                <FileTypeIcon filename={file.path} contentType="" className="size-4 shrink-0" />
+                <MaterialIcon path={file.path} />
                 <span className="min-w-0 flex-1 truncate font-mono text-[14px]">
                   <Highlighted text={file.path} ranges={ranges} />
                 </span>

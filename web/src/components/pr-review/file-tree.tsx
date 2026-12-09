@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Folder, MessageSquare } from "lucide-react";
+import { ChevronDown, ChevronRight, MessageSquare } from "lucide-react";
 import type { PullRequestFile, ViewedFile } from "../../lib/pr-diff";
 import {
   buildFileTree,
@@ -7,7 +7,7 @@ import {
   type FileTreeNode,
   type ViewedStatus,
 } from "../../lib/pr-file-utils";
-import { FileTypeIcon } from "../file-type-icon";
+import { MaterialIcon } from "./material-icon";
 
 const statusLetters: Record<string, { letter: string; className: string }> = {
   added: { letter: "A", className: "text-[#65dca4]" },
@@ -94,7 +94,7 @@ export function FileTree({
               ) : (
                 <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
               )}
-              <Folder aria-hidden="true" className="size-4 shrink-0 text-[#6f7c8f]" />
+              <MaterialIcon path={node.path} folder={isCollapsed ? "closed" : "open"} />
               <span className="truncate">{node.name}</span>
             </button>
             {canMarkViewed && (
@@ -136,7 +136,7 @@ export function FileTree({
             className="flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 pl-[18px] text-left text-inherit"
             onClick={() => onSelect(file.path)}
           >
-            <FileTypeIcon filename={file.path} contentType="" className="size-4 shrink-0" />
+            <MaterialIcon path={file.path} />
             <span className="truncate">{node.name}</span>
             {status === "changed" && (
               <span

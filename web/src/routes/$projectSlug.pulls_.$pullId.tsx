@@ -6,6 +6,7 @@ import { FileFinder } from "../components/pr-review/file-finder";
 import { FileTree } from "../components/pr-review/file-tree";
 import { Conversation } from "../components/pr-review/conversation";
 import { IssuePanel } from "../components/pr-review/issue-panel";
+import { MaterialIcon } from "../components/pr-review/material-icon";
 import { ReviewHeader } from "../components/pr-review/review-header";
 import { useGitHubWrites, useWriteAccess } from "../components/pr-review/use-github-writes";
 import { useShortcutKeys } from "../components/shortcuts";
@@ -341,6 +342,7 @@ function FileHeader({
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[#1d2128] bg-[#0d0f12] px-4 py-2">
+      <MaterialIcon path={file.path} />
       <h2 className="m-0 min-w-0 flex-1 truncate font-mono text-[14px] font-normal text-[#e3e9f2]">
         {file.previous_path && file.previous_path !== file.path ? (
           <>
