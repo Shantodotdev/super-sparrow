@@ -102,16 +102,18 @@ export function ChecksTab({
       <div className="mx-auto max-w-400 px-6 py-6">
         <section
           aria-label="Checks summary"
-          className="flex flex-wrap items-center gap-3 rounded-xl border border-[#262c37] bg-[#12151b] px-5 py-4"
+          className="flex flex-wrap items-start gap-3 rounded-xl border border-[#262c37] bg-[#12151b] px-5 py-4"
         >
           {summary !== "none" && (
-            <CheckStateIcon
-              state={summary === "pending" ? "pending" : summary}
-              className="size-[22px]"
-            />
+            <span className="flex h-6 items-center">
+              <CheckStateIcon
+                state={summary === "pending" ? "pending" : summary}
+                className="size-[22px]"
+              />
+            </span>
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-[16px] font-semibold text-white">{headline}</h2>
+            <h2 className="m-0 text-[16px] leading-6 font-semibold text-white">{headline}</h2>
             {counts.length > 0 && (
               <p className="m-0 mt-1 text-[14px] text-[#a7b3c5]">
                 {counts

@@ -55,8 +55,11 @@ const checkDot = {
   pending: "bg-[#f2c464]",
 } as const;
 
+const countClass =
+  "rounded-full bg-[#1d222b] px-1.5 py-px text-[12px] leading-4 font-medium text-[#b6c2d3]";
+
 const tabClass =
-  "relative border-0 bg-transparent px-1 py-3.5 text-[14px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
+  "relative inline-flex items-center gap-1.5 border-0 bg-transparent px-1 py-3.5 text-[14px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
 
 /**
  * Reviews one pull request in the app: its changed files as a tree beside the selected file's
@@ -244,7 +247,7 @@ function PullRequestReviewPage() {
             className={tabClass}
             onClick={() => void navigate({ search: { file: search.file } })}
           >
-            Files <span className="text-[#9aa6b8]">{sorted.length}</span>
+            Files <span className={countClass}>{sorted.length}</span>
           </button>
           <button
             type="button"
@@ -253,8 +256,8 @@ function PullRequestReviewPage() {
             className={tabClass}
             onClick={() => void navigate({ search: { file: search.file, view: "conversation" } })}
           >
-            Conversation{" "}
-            <span className="text-[#9aa6b8]">
+            Conversation
+            <span className={countClass}>
               {data.detail.comments.length + data.detail.threads.length}
             </span>
           </button>
@@ -268,10 +271,10 @@ function PullRequestReviewPage() {
             {checkSummary !== "none" && (
               <span
                 aria-hidden="true"
-                className={`mr-1.5 inline-block size-2 rounded-full ${checkDot[checkSummary]}`}
+                className={`inline-block size-2 shrink-0 rounded-full ${checkDot[checkSummary]}`}
               />
             )}
-            Checks <span className="text-[#9aa6b8]">{data.detail.checks.length}</span>
+            Checks <span className={countClass}>{data.detail.checks.length}</span>
           </button>
         </div>
         {filesView && (

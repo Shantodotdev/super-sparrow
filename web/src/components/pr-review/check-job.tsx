@@ -22,6 +22,7 @@ import {
 import { checkJobQuery, checkLogQuery } from "../../queries/pull-request-review";
 import { MarkdownView } from "../markdown-view";
 import { Spinner } from "../skeleton";
+import { CheckboxMark } from "./checkbox-mark";
 import { CheckStateIcon } from "./checks-tab";
 
 const POLL_MS = 5000;
@@ -106,10 +107,14 @@ export function CheckJobPanel({
 
   return (
     <section aria-label={check.name} className="min-w-0 flex-1">
-      <header className="flex flex-wrap items-center gap-3 rounded-xl border border-[#262c37] bg-[#12151b] px-5 py-4">
-        <CheckStateIcon state={state} className="size-6" />
+      <header className="flex flex-wrap items-start gap-3 rounded-xl border border-[#262c37] bg-[#12151b] px-5 py-4">
+        <span className="flex h-7 items-center">
+          <CheckStateIcon state={state} className="size-6" />
+        </span>
         <div className="min-w-0 flex-1">
-          <h3 className="m-0 truncate text-[17px] font-semibold text-white">{check.name}</h3>
+          <h3 className="m-0 truncate text-[17px] leading-7 font-semibold text-white">
+            {check.name}
+          </h3>
           <p className="m-0 mt-1 flex flex-wrap items-center gap-x-3 text-[13.5px] text-[#a7b3c5]">
             {check.workflow && <span>{check.workflow}</span>}
             <span>{statusText(status, job.data?.conclusion ?? check.conclusion)}</span>
@@ -202,6 +207,38 @@ function Note({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * An annotation's icon, drawn as filled shapes on a 16px grid so they stay sharp: a red circle
+ * with a cross for a failure, an amber triangle for a warning, a blue circle with an "i" for a
+ * notice. Outline icons scaled to 16px put their strokes between pixels and blur.
+ */
+function AnnotationIcon({ level }: { level: string }) {
+  if (level === "warning") {
+    return (
+      <svg role="img" aria-label="Warning" viewBox="0 0 16 16" className="size-4 shrink-0">
+        <path d="M8 1 15.5 14.5H0.5Z" fill="#f2c464" stroke="#f2c464" strokeLinejoin="round" />
+        <rect x="7.25" y="5.5" width="1.5" height="5" rx="0.5" fill="#12151b" />
+        <circle cx="8" cy="12.25" r="0.9" fill="#12151b" />
+      </svg>
+    );
+  }
+  if (level === "failure") {
+    return (
+      <svg role="img" aria-label="Failure" viewBox="0 0 16 16" className="size-4 shrink-0">
+        <circle cx="8" cy="8" r="7" fill="#ff6b78" />
+        <path d="M5.5 5.5l5 5m0-5l-5 5" stroke="#12151b" strokeWidth="1.5" strokeLinecap="round" />
+      </svg>
+    );
+  }
+  return (
+    <svg role="img" aria-label="Notice" viewBox="0 0 16 16" className="size-4 shrink-0">
+      <circle cx="8" cy="8" r="7" fill="#719bff" />
+      <rect x="7.25" y="7" width="1.5" height="4.5" rx="0.5" fill="#12151b" />
+      <circle cx="8" cy="4.9" r="0.9" fill="#12151b" />
+    </svg>
+  );
+}
+
 function Annotations({ job, onOpenFile }: { job: CheckJob; onOpenFile: (path: string) => void }) {
   return (
     <section
@@ -215,10 +252,7 @@ function Annotations({ job, onOpenFile }: { job: CheckJob; onOpenFile: (path: st
         {job.annotations.map((annotation, index) => (
           <li key={index} className="px-5 py-3 text-[14px]">
             <div className="flex items-center gap-2">
-              <CheckStateIcon
-                state={annotation.level === "failure" ? "failure" : "pending"}
-                className="size-4"
-              />
+              <AnnotationIcon level={annotation.level} />
               <span className="font-semibold text-white">
                 {annotation.title || annotation.level}
               </span>
@@ -269,15 +303,16 @@ function Steps({
       <header className="flex items-center gap-3 border-b border-[#1d2128] px-5 py-3">
         <h4 className="m-0 flex-1 text-[14px] font-semibold text-white">Steps</h4>
         {logAvailable && (
-          <label className="m-0 inline-flex cursor-pointer items-center gap-2 text-[13.5px] text-[#a7b3c5]">
-            <input
-              type="checkbox"
-              checked={showTimes}
-              onChange={(event) => setShowTimes(event.target.checked)}
-              className="size-4 w-4 accent-[#426fff]"
-            />
+          <button
+            type="button"
+            role="checkbox"
+            aria-checked={showTimes}
+            className="inline-flex items-center gap-2 border-0 bg-transparent p-0 text-[13.5px] text-[#a7b3c5] hover:text-white"
+            onClick={() => setShowTimes(!showTimes)}
+          >
+            <CheckboxMark checked={showTimes} />
             Show timestamps
-          </label>
+          </button>
         )}
       </header>
       {truncated && (

@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Check,
   CircleCheck,
   CircleDashed,
   CircleX,
@@ -41,6 +40,7 @@ import { FloatingMenu } from "../floating-menu";
 import { useKeyboardShortcuts } from "../keyboard-shortcuts-provider";
 import { ShortcutHelp } from "../shortcuts";
 import { ButtonContent } from "./button-content";
+import { CheckboxMark } from "./checkbox-mark";
 import { buttonClass, primaryButtonClass } from "./comment-box";
 import { authorName, GitHubAvatar } from "./github-author";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
@@ -397,16 +397,7 @@ function ViewOptions({ store }: { store: ReviewStore }) {
                 className="flex w-full items-center gap-2.5 rounded border-0 bg-transparent px-2.5 py-2 text-left text-[14px] text-[#d7dfeb] hover:bg-[#1b2027]"
                 onClick={option.toggle}
               >
-                <span
-                  aria-hidden="true"
-                  className={`grid size-[18px] shrink-0 place-items-center rounded-[5px] border ${
-                    option.checked
-                      ? "border-[#426fff] bg-[#426fff] text-white"
-                      : "border-[#4a5260] bg-transparent text-transparent"
-                  }`}
-                >
-                  <Check className="size-3" strokeWidth={3.5} />
-                </span>
+                <CheckboxMark checked={option.checked} />
                 {option.label}
               </button>
             ))}
