@@ -10,8 +10,10 @@ import {
 import { MaterialIcon } from "./material-icon";
 
 const statusLetters: Record<string, { letter: string; className: string }> = {
-  added: { letter: "A", className: "text-[#65dca4]" },
-  removed: { letter: "D", className: "text-[#f2a9ae]" },
+  added: { letter: "A", className: "text-[#2ee68a]" },
+  modified: { letter: "M", className: "text-[#d9a45f]" },
+  changed: { letter: "M", className: "text-[#d9a45f]" },
+  removed: { letter: "D", className: "text-[#ff5c6a]" },
   renamed: { letter: "R", className: "text-[#a594ff]" },
   copied: { letter: "C", className: "text-[#a594ff]" },
 };
@@ -73,7 +75,7 @@ export function FileTree({
       return (
         <li key={`d:${node.path}`}>
           <div
-            className="group flex h-8 items-center gap-1.5 pr-2 text-[14px] text-[#b6c2d3] hover:bg-[#14181e]"
+            className="group flex h-8 items-center gap-1.5 pr-7 text-[14px] text-[#b6c2d3] hover:bg-[#14181e]"
             style={indent}
           >
             <button
@@ -98,13 +100,11 @@ export function FileTree({
               <span className="truncate">{node.name}</span>
             </button>
             {canMarkViewed && (
-              <input
-                type="checkbox"
-                aria-label={`Mark every file in ${node.path} viewed`}
-                title="Mark folder viewed"
+              <ViewedToggle
                 checked={allViewed}
-                onChange={() => onToggleViewed(inside, !allViewed)}
-                className="size-4 cursor-pointer accent-[#426fff] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                label={`Mark every file in ${node.path} viewed`}
+                title={allViewed ? "Folder viewed" : "Mark folder viewed"}
+                onToggle={() => onToggleViewed(inside, !allViewed)}
               />
             )}
           </div>
@@ -126,18 +126,29 @@ export function FileTree({
     return (
       <li key={`f:${file.path}`}>
         <div
-          className={`group flex h-8 items-center gap-1.5 pr-2 text-[14px] ${selected ? "bg-[#1a2133] text-white" : "text-[#c5cfdd] hover:bg-[#14181e]"} ${status === "viewed" && !selected ? "opacity-60" : ""}`}
+          className={`group flex h-8 items-center gap-1.5 pr-7 text-[14px] ${selected ? "bg-[#1a2133] text-white" : "text-[#c5cfdd] hover:bg-[#14181e]"}`}
           style={indent}
         >
+          {/* The viewed mark sits in the space a folder's chevron takes, before the icon. */}
+          <span className="grid w-4 shrink-0 place-items-center">
+            {canMarkViewed && (
+              <ViewedToggle
+                checked={status === "viewed"}
+                label={`Mark ${file.path} viewed`}
+                title={status === "viewed" ? "Viewed" : "Mark viewed"}
+                onToggle={() => onToggleViewed([file], status !== "viewed")}
+              />
+            )}
+          </span>
           <button
             type="button"
             aria-current={selected ? "true" : undefined}
             title={file.previous_path ? `${file.previous_path} → ${file.path}` : file.path}
-            className="flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 pl-[18px] text-left text-inherit"
+            className={`flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit ${status === "viewed" && !selected ? "opacity-60" : ""}`}
             onClick={() => onSelect(file.path)}
           >
             <MaterialIcon path={file.path} />
-            <span className="truncate">{node.name}</span>
+            <span className={`truncate ${letter?.className ?? ""}`}>{node.name}</span>
             {status === "changed" && (
               <span
                 className="size-1.5 shrink-0 rounded-full bg-[#f2c464]"
@@ -166,16 +177,6 @@ export function FileTree({
             <span className={`w-3.5 text-center text-[13px] font-semibold ${letter.className}`}>
               {letter.letter}
             </span>
-          )}
-          {canMarkViewed && (
-            <input
-              type="checkbox"
-              aria-label={`Mark ${file.path} viewed`}
-              title={status === "changed" ? "Changed since viewed" : "Viewed"}
-              checked={status === "viewed"}
-              onChange={() => onToggleViewed([file], status !== "viewed")}
-              className="size-4 cursor-pointer accent-[#426fff]"
-            />
           )}
         </div>
       </li>
@@ -212,5 +213,53 @@ export function FileTree({
         )}
       </ul>
     </nav>
+  );
+}
+
+/**
+ * A viewed mark: a green check once viewed, and otherwise a faint circle that appears while the
+ * row is hovered or the mark has the keyboard.
+ */
+function ViewedToggle({
+  checked,
+  label,
+  title,
+  onToggle,
+}: {
+  checked: boolean;
+  label: string;
+  title: string;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label={label}
+      title={title}
+      onClick={onToggle}
+      className={`grid size-4 shrink-0 place-items-center border-0 bg-transparent p-0 focus-visible:opacity-100 ${
+        checked
+          ? "text-[#1f9d5c]"
+          : "text-[#8e9bae] opacity-0 group-hover:opacity-100 hover:text-[#2ee68a]"
+      }`}
+    >
+      {/* One SVG drawn at its own size: a CSS border with a scaled icon inside renders blurry. */}
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
+        {checked ? (
+          <circle cx="8" cy="8" r="7" fill="currentColor" />
+        ) : (
+          <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.5" />
+        )}
+        <path
+          d="M5 8.25 7 10.25 11 6"
+          stroke={checked ? "#fff" : "currentColor"}
+          strokeWidth="1.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
   );
 }
