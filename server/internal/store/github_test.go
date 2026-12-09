@@ -84,6 +84,26 @@ func (tm *team) browser(c Caller) Caller {
 	return c
 }
 
+func TestListGitHubRepositoriesPutsLatestPushFirst(t *testing.T) {
+	tm := newTeam(t)
+	older, newer := githubBaseTime, githubBaseTime.Add(time.Hour)
+	first, second, unknown := ghRepo(1, "first"), ghRepo(2, "second"), ghRepo(3, "unknown")
+	first.PushedAt, second.PushedAt = &newer, &older
+	tm.installRepos(t, first, second, unknown)
+
+	// A delivery that does not say when the repository was pushed keeps the stored time.
+	first.PushedAt = nil
+	tm.installRepos(t, first, second, unknown)
+
+	var names []string
+	for _, repository := range got(tm.store.ListGitHubRepositories(tm.ctx)).must(t) {
+		names = append(names, repository.FullName)
+	}
+	if want := []string{"acme/first", "acme/second", "acme/unknown"}; !slices.Equal(names, want) {
+		t.Fatalf("repositories = %v, want %v", names, want)
+	}
+}
+
 func TestApplyGitHubInstallationRecordsRepositories(t *testing.T) {
 	tm := newTeam(t)
 	app, lib := ghRepo(10, "app"), ghRepo(11, "lib")
@@ -100,7 +120,7 @@ func TestApplyGitHubInstallationRecordsRepositories(t *testing.T) {
 		t.Fatalf("installations = %+v", installations)
 	}
 	repos := got(tm.store.ListGitHubRepositories(tm.ctx)).must(t)
-	if len(repos) != 2 || !repos[0].Installed || !repos[1].Installed || repos[0].FullName != "acme/app" {
+	if len(repos) != 2 || !repos[0].Installed || !repos[1].Installed || repos[0].FullName != "acme/lib" {
 		t.Fatalf("repositories = %+v", repos)
 	}
 	for _, id := range []string{"10", "11"} {

@@ -65,6 +65,8 @@ type GitHubRepository struct {
 	Installed      bool   `json:"installed"`
 	ProjectID      string `json:"-"`
 	ProjectKey     string `json:"project_key"`
+	// PushedAt only orders the list; nil keeps the stored time.
+	PushedAt *time.Time `json:"-"`
 }
 
 // MarshalJSON writes a repository with no project as project_key null.
@@ -390,11 +392,12 @@ func saveRepository(w *writeTx, repository GitHubRepository) (bool, error) {
 	if repository.InstallationID != 0 {
 		installation = repository.InstallationID
 	}
-	result, err := w.exec(`INSERT INTO github_repositories (id, installation_id, full_name, html_url, private, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
+	result, err := w.exec(`INSERT INTO github_repositories (id, installation_id, full_name, html_url, private, pushed_at, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name, html_url = excluded.html_url, private = excluded.private,
+			pushed_at = COALESCE(excluded.pushed_at, github_repositories.pushed_at),
 			installation_id = COALESCE(excluded.installation_id, github_repositories.installation_id), updated_at = excluded.updated_at`,
-		repository.ID, installation, repository.FullName, repository.URL, repository.Private, w.timestamp(), w.timestamp())
+		repository.ID, installation, repository.FullName, repository.URL, repository.Private, optionalTime(repository.PushedAt), w.timestamp(), w.timestamp())
 	if err != nil {
 		return false, fmt.Errorf("save GitHub repository %s: %w", repository.FullName, err)
 	}
@@ -428,10 +431,11 @@ func (s *Store) GetGitHubRepository(ctx context.Context, id int64) (GitHubReposi
 	return getRepository(ctx, s.db, id)
 }
 
-// ListGitHubRepositories returns every repository the GitHub App has reported, by name.
+// ListGitHubRepositories returns every repository the GitHub App has reported, the most recently pushed
+// first. Those with no known push come last, newest repository first.
 func (s *Store) ListGitHubRepositories(ctx context.Context) ([]GitHubRepository, error) {
 	rows, err := s.db.QueryContext(ctx, `SELECT `+repositoryColumns+`
-		FROM github_repositories r LEFT JOIN projects p ON p.id = r.project_id ORDER BY lower(r.full_name)`)
+		FROM github_repositories r LEFT JOIN projects p ON p.id = r.project_id ORDER BY r.pushed_at DESC, r.id DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list GitHub repositories: %w", err)
 	}

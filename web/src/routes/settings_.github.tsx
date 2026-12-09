@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, Search } from "lucide-react";
 import { Input } from "../components/input";
 import { Select } from "../components/select";
 import { SettingsHeader } from "../components/settings-header";
@@ -19,6 +19,8 @@ import { actorsQuery, meQuery, projectsQuery } from "../queries/project";
 import { RowsSkeleton } from "../components/skeleton";
 
 const notLinked = "";
+const latestRepositories = 5;
+const matchedRepositories = 20;
 
 const panelClass =
   "rounded-[8px] border border-[#222730] bg-[#0d0f12] p-[22px] max-[700px]:p-[16px]";
@@ -181,11 +183,15 @@ function AppStatus({
   );
 }
 
-/** Links each repository to a project and loads its recent pull requests. */
+/**
+ * Links repositories to projects and loads their recent pull requests. It lists the linked
+ * repositories and the most recently pushed others; searching reaches the rest.
+ */
 function Repositories({ repositories }: { repositories: GitHubRepository[] }) {
   const client = useQueryClient();
   const { data: projects = [] } = useQuery(projectsQuery);
   const [synced, setSynced] = useState<Record<number, number>>({});
+  const [search, setSearch] = useState("");
   const link = useMutation({
     mutationFn: ({
       repository,
@@ -219,6 +225,17 @@ function Repositories({ repositories }: { repositories: GitHubRepository[] }) {
     { value: notLinked, label: "Not linked" },
     ...projects.map((project) => ({ value: project.key, label: project.name })),
   ];
+  // The server lists repositories with the most recently pushed first.
+  const query = search.trim().toLowerCase();
+  const matches = query
+    ? repositories.filter((repository) => repository.full_name.toLowerCase().includes(query))
+    : [
+        ...repositories.filter((repository) => repository.project_key),
+        ...repositories
+          .filter((repository) => !repository.project_key)
+          .slice(0, latestRepositories),
+      ];
+  const shown = query ? matches.slice(0, matchedRepositories) : matches;
 
   return (
     <section className={panelClass}>
@@ -244,6 +261,27 @@ function Repositories({ repositories }: { repositories: GitHubRepository[] }) {
         </p>
       )}
       {repositories.length > 0 && (
+        <div className="relative mb-4 max-w-120">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-[#8e9bae]"
+          />
+          <Input
+            type="search"
+            aria-label="Search repositories"
+            placeholder="Search repositories"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            className="pl-11!"
+          />
+        </div>
+      )}
+      {query && shown.length === 0 && (
+        <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
+          No repository matches “{search.trim()}”.
+        </p>
+      )}
+      {shown.length > 0 && (
         <div className="overflow-x-auto">
           <table>
             <thead>
@@ -254,7 +292,7 @@ function Repositories({ repositories }: { repositories: GitHubRepository[] }) {
               </tr>
             </thead>
             <tbody>
-              {repositories.map((repository) => {
+              {shown.map((repository) => {
                 const url = webUrl(repository.url);
                 const loading = sync.isPending && sync.variables?.id === repository.id;
                 const count = synced[repository.id];
@@ -309,6 +347,14 @@ function Repositories({ repositories }: { repositories: GitHubRepository[] }) {
             </tbody>
           </table>
         </div>
+      )}
+      {shown.length > 0 && shown.length < repositories.length && (
+        <p className="m-0 mt-3 text-[13px] text-[#a2aec2]">
+          {query
+            ? matches.length > shown.length &&
+              `Showing ${shown.length} of ${matches.length} matches. Type more to narrow them.`
+            : `Showing ${shown.length} of ${repositories.length} repositories. Search to find the others.`}
+        </p>
       )}
     </section>
   );

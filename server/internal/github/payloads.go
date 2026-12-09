@@ -16,6 +16,8 @@ type repositoryPayload struct {
 	ID       int64  `json:"id"`
 	FullName string `json:"full_name"`
 	Private  bool   `json:"private"`
+	// PushedAt is absent from installation deliveries.
+	PushedAt *time.Time `json:"pushed_at"`
 }
 
 type installationPayload struct {
@@ -83,7 +85,7 @@ func githubURL(fullName string) string { return "https://github.com/" + fullName
 // name an installation, which keeps the one already stored.
 func (r repositoryPayload) storeRepository(installationID int64) store.GitHubRepository {
 	return store.GitHubRepository{
-		ID: r.ID, InstallationID: installationID, FullName: r.FullName, URL: githubURL(r.FullName), Private: r.Private,
+		ID: r.ID, InstallationID: installationID, FullName: r.FullName, URL: githubURL(r.FullName), Private: r.Private, PushedAt: r.PushedAt,
 	}
 }
 
