@@ -122,7 +122,7 @@ func (h *harness) detailRoutes() {
 	h.fake.set(h.comparePath(longHead), comparison(mergeBase))
 	h.fake.set("GET /repos/acme/widgets/commits/"+longHead+"/check-runs?per_page=100", map[string]any{"check_runs": []any{
 		map[string]any{
-			"name": "build", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/widgets/runs/1",
+			"id": 9001, "name": "build", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/widgets/runs/1",
 			"started_at": "2026-03-01T08:00:00Z", "completed_at": "2026-03-01T08:01:30Z",
 			"app": map[string]any{"name": "GitHub Actions"}, "check_suite": map[string]any{"id": 77},
 			"output": map[string]any{"title": "Built", "summary": strings.Repeat("x", maxCheckSummary+10)},

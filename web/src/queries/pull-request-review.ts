@@ -1,7 +1,14 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiGet, apiWrite } from "../lib/api";
 import type { ViewedFile } from "../lib/pr-diff";
-import type { FileContent, PullRequestFiles, PullRequestReview } from "../lib/pull-request-review";
+import type {
+  CheckJob,
+  CheckLog,
+  FileContent,
+  PullRequestCheck,
+  PullRequestFiles,
+  PullRequestReview,
+} from "../lib/pull-request-review";
 
 const base = (projectKey: string, pullID: number) =>
   `/api/projects/${encodeURIComponent(projectKey)}/pull-requests/${pullID}`;
@@ -50,6 +57,27 @@ export function fetchFileContent(
 ): Promise<FileContent> {
   return client.fetchQuery(pullRequestFileContentQuery(projectKey, pullID, ref, path));
 }
+
+/** The pull request's checks read from GitHub now, for following a run that is going. */
+export const pullRequestChecksQuery = (projectKey: string, pullID: number) =>
+  queryOptions({
+    queryKey: ["pull-request-checks", pullID, projectKey],
+    queryFn: () => apiGet<{ checks: PullRequestCheck[] }>(`${base(projectKey, pullID)}/checks`),
+  });
+
+/** One check run with its job's steps and annotations. */
+export const checkJobQuery = (projectKey: string, pullID: number, checkID: number) =>
+  queryOptions({
+    queryKey: ["pull-request-check", pullID, checkID, projectKey],
+    queryFn: () => apiGet<CheckJob>(`${base(projectKey, pullID)}/checks/${checkID}`),
+  });
+
+/** The text log of one check run's job, as far as GitHub has it. */
+export const checkLogQuery = (projectKey: string, pullID: number, checkID: number) =>
+  queryOptions({
+    queryKey: ["pull-request-check-log", pullID, checkID, projectKey],
+    queryFn: () => apiGet<CheckLog>(`${base(projectKey, pullID)}/checks/${checkID}/log`),
+  });
 
 /** Marks files viewed or not viewed for the signed-in person, updating the cache optimistically. */
 export function useSetFilesViewed(projectKey: string, pullID: number) {

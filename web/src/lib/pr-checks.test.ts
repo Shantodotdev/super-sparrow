@@ -3,6 +3,7 @@ import { formatDuration } from "./format";
 import { checkState, groupChecks, type PullRequestCheck } from "./pull-request-review";
 
 const check = (overrides: Partial<PullRequestCheck>): PullRequestCheck => ({
+  id: 1,
   name: "build",
   status: "completed",
   conclusion: "success",

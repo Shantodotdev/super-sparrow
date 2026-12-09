@@ -217,6 +217,19 @@ func (a *App) getRawAsInstallation(ctx context.Context, installationID int64, pa
 	return content, err
 }
 
+// getLogAsInstallation reads a workflow job's text log authenticated as an installation. GitHub
+// answers with a redirect to the stored log, which the client follows. A log longer than maxBytes
+// fails with ErrTooLarge.
+func (a *App) getLogAsInstallation(ctx context.Context, installationID int64, path string, maxBytes int) ([]byte, error) {
+	var log []byte
+	err := a.asInstallation(ctx, installationID, func(token string) error {
+		var err error
+		log, err = a.send(ctx, http.MethodGet, path, token, "application/vnd.github+json", nil, maxBytes)
+		return err
+	})
+	return log, err
+}
+
 // do sends one request with the bearer credential and decodes a JSON answer into dst. Errors
 // carry the method, path, and GitHub's message, and never the credential.
 func (a *App) do(ctx context.Context, method, path, credential string, dst any) error {

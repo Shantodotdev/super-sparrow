@@ -1,65 +1,93 @@
-import { useState } from "react";
-import {
-  CircleCheck,
-  CircleSlash,
-  CircleX,
-  ChevronRight,
-  ExternalLink,
-  LoaderCircle,
-} from "lucide-react";
-import { formatDuration, webUrl } from "../../lib/format";
+import { useEffect, useMemo } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleCheck, CircleSlash, CircleX, LoaderCircle } from "lucide-react";
+import { formatDuration } from "../../lib/format";
 import {
   checkGroupStateLabel,
   checkState,
   groupChecks,
   summarizeChecks,
-  type CheckGroup,
   type CheckState,
   type PullRequestCheck,
   type PullRequestReview,
 } from "../../lib/pull-request-review";
-import { useRefreshPullRequest } from "../../queries/pull-request-review";
-import { MarkdownView } from "../markdown-view";
-import { ButtonContent } from "./button-content";
+import { pullRequestChecksQuery, pullRequestReviewQuery } from "../../queries/pull-request-review";
+import { CheckJobPanel } from "./check-job";
 
-const stateIcon: Record<CheckState, React.ReactNode> = {
-  success: <CircleCheck aria-label="Passed" className="size-[18px] shrink-0 text-[#2ee68a]" />,
-  failure: <CircleX aria-label="Failed" className="size-[18px] shrink-0 text-[#ff6b78]" />,
-  pending: (
-    <LoaderCircle
-      aria-label="Running"
-      className="size-[18px] shrink-0 animate-spin text-[#f2c464] motion-reduce:animate-none"
-    />
-  ),
-  skipped: <CircleSlash aria-label="Skipped" className="size-[18px] shrink-0 text-[#8e9bae]" />,
-};
+const POLL_MS = 6000;
 
-const buttonClass =
-  "inline-flex items-center justify-center rounded-full border border-[#2a2f39] bg-transparent px-3.5 py-1 text-[13.5px] font-medium text-[#b6c2d3] hover:bg-[#171a20] hover:text-white disabled:cursor-not-allowed disabled:opacity-50";
+/** The icon for a check or step state: a check, a cross, a spinner while running, or a slash. */
+export function CheckStateIcon({ state, className }: { state: CheckState; className: string }) {
+  switch (state) {
+    case "success":
+      return <CircleCheck aria-label="Passed" className={`${className} shrink-0 text-[#2ee68a]`} />;
+    case "failure":
+      return <CircleX aria-label="Failed" className={`${className} shrink-0 text-[#ff6b78]`} />;
+    case "pending":
+      return (
+        <LoaderCircle
+          aria-label="Running"
+          className={`${className} shrink-0 animate-spin text-[#f2c464] motion-reduce:animate-none`}
+        />
+      );
+    case "skipped":
+      return (
+        <CircleSlash aria-label="Skipped" className={`${className} shrink-0 text-[#8e9bae]`} />
+      );
+  }
+}
 
 /**
- * The pull request's checks as GitHub's Checks tab shows them: a summary, then each workflow's
- * jobs with their state, run time, and output.
+ * The pull request's checks as GitHub's Checks tab shows them: the workflows and their jobs on the
+ * left, and the selected job's steps and log on the right. While anything runs, the list refreshes
+ * every few seconds.
  */
 export function ChecksTab({
   review,
   projectKey,
   pullID,
+  selectedID,
+  onSelect,
+  onOpenFile,
 }: {
   review: PullRequestReview;
   projectKey: string;
   pullID: number;
+  selectedID: number | undefined;
+  onSelect: (checkID: number) => void;
+  onOpenFile: (path: string) => void;
 }) {
-  const refresh = useRefreshPullRequest(projectKey, pullID);
-  const checks = review.detail.checks;
-  const groups = groupChecks(checks);
+  const client = useQueryClient();
+  const live = useQuery({
+    ...pullRequestChecksQuery(projectKey, pullID),
+    refetchInterval: (query) =>
+      summarizeChecks(query.state.data?.checks ?? review.detail.checks) === "pending"
+        ? POLL_MS
+        : false,
+  });
+  const checks = live.data?.checks ?? review.detail.checks;
   const summary = summarizeChecks(checks);
+  const groups = useMemo(() => groupChecks(checks), [checks]);
+
+  // The page header and tab dot read the pull request, so refresh it once the checks settle.
+  const settled = summary !== "pending" && !!live.data;
+  useEffect(() => {
+    if (settled) {
+      void client.invalidateQueries({
+        queryKey: pullRequestReviewQuery(projectKey, pullID).queryKey,
+      });
+    }
+  }, [settled, summary, client, projectKey, pullID]);
+
   const counts = (["failure", "pending", "skipped", "success"] as const)
     .map((state) => ({
       state,
       count: checks.filter((check) => checkState(check) === state).length,
     }))
     .filter((entry) => entry.count > 0);
+  const selected =
+    checks.find((check) => check.id === selectedID && check.id > 0) ??
+    groups.flatMap((group) => group.checks).find((check) => check.id > 0);
   const headline =
     summary === "success"
       ? "All checks have passed"
@@ -71,15 +99,17 @@ export function ChecksTab({
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-      <div className="mx-auto max-w-280 px-6 py-6">
+      <div className="mx-auto max-w-400 px-6 py-6">
         <section
           aria-label="Checks summary"
           className="flex flex-wrap items-center gap-3 rounded-xl border border-[#262c37] bg-[#12151b] px-5 py-4"
         >
-          {summary !== "none" &&
-            stateIcon[
-              summary === "success" ? "success" : summary === "failure" ? "failure" : "pending"
-            ]}
+          {summary !== "none" && (
+            <CheckStateIcon
+              state={summary === "pending" ? "pending" : summary}
+              className="size-[22px]"
+            />
+          )}
           <div className="min-w-0 flex-1">
             <h2 className="m-0 text-[16px] font-semibold text-white">{headline}</h2>
             {counts.length > 0 && (
@@ -90,126 +120,94 @@ export function ChecksTab({
               </p>
             )}
           </div>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={refresh.isPending}
-            onClick={() => refresh.mutate()}
-          >
-            <ButtonContent pending={refresh.isPending}>Refresh</ButtonContent>
-          </button>
         </section>
-        {refresh.error && (
-          <p role="alert" className="m-0 mt-3 text-[14px] text-[#f2a9ae]">
-            {refresh.error.message}
-          </p>
-        )}
 
         {checks.length === 0 && (
           <p className="m-0 mt-5 text-[14px] text-[#a7b3c5]">
             This pull request has no checks yet.
           </p>
         )}
-        <div className="mt-5 grid gap-4">
-          {groups.map((group) => (
-            <Group key={group.key} group={group} />
-          ))}
-        </div>
+        {checks.length > 0 && (
+          <div className="mt-5 flex flex-col gap-5 min-[900px]:flex-row min-[900px]:items-start">
+            <nav
+              aria-label="Workflows and jobs"
+              className="w-full shrink-0 min-[900px]:sticky min-[900px]:top-0 min-[900px]:w-[300px]"
+            >
+              {groups.map((group) => (
+                <section key={group.key} aria-label={group.title} className="mb-4">
+                  <h3 className="m-0 mb-1.5 flex items-center gap-2 px-2 text-[13.5px] font-semibold text-[#a7b3c5]">
+                    <span className="truncate">{group.title}</span>
+                    {group.subtitle && (
+                      <span className="font-normal text-[#6b7686]">{group.subtitle}</span>
+                    )}
+                  </h3>
+                  <ul className="m-0 list-none p-0">
+                    {group.checks.map((check, index) => (
+                      <JobItem
+                        key={`${check.id}:${index}`}
+                        check={check}
+                        selected={check.id === selected?.id}
+                        onSelect={onSelect}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ))}
+            </nav>
+            {selected ? (
+              <CheckJobPanel
+                key={selected.id}
+                check={checks.find((check) => check.id === selected.id) ?? selected}
+                projectKey={projectKey}
+                pullID={pullID}
+                onOpenFile={onOpenFile}
+              />
+            ) : (
+              <p className="m-0 text-[14px] text-[#a7b3c5]">
+                These checks were reported as commit statuses, so they have no steps or log here.
+                Use their Details link on GitHub.
+              </p>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function Group({ group }: { group: CheckGroup }) {
-  const runUrl = webUrl(group.url);
-
-  return (
-    <section
-      aria-label={group.title}
-      className="overflow-hidden rounded-xl border border-[#262c37] bg-[#12151b]"
-    >
-      <header className="flex items-center gap-2.5 border-b border-[#1d2128] px-4 py-3">
-        {stateIcon[group.state]}
-        <h3 className="m-0 min-w-0 truncate text-[15px] font-semibold text-white">{group.title}</h3>
-        {group.subtitle && <span className="text-[13.5px] text-[#8e9bae]">{group.subtitle}</span>}
-        {runUrl && (
-          <a
-            href={runUrl}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="ml-auto inline-flex items-center gap-1 text-[13.5px] text-[#719bff] hover:text-[#d2e0ff]"
-          >
-            View run <ExternalLink aria-hidden="true" className="size-3.5" />
-          </a>
-        )}
-      </header>
-      <ul className="m-0 list-none divide-y divide-[#1b2028] p-0">
-        {group.checks.map((check, index) => (
-          <CheckRow key={`${check.name}:${index}`} check={check} />
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-/** How long a check ran, "Running" while it has not finished, or "" when GitHub gave no times. */
-function runtime(check: PullRequestCheck): string {
-  if (!check.started_at) return "";
-  if (!check.completed_at) return check.status === "completed" ? "" : "Running";
-  return formatDuration(
-    new Date(check.completed_at).getTime() - new Date(check.started_at).getTime(),
-  );
-}
-
-function CheckRow({ check }: { check: PullRequestCheck }) {
-  const state = checkState(check);
-  const hasOutput = check.summary.trim() !== "" || check.title.trim() !== "";
-  const [open, setOpen] = useState(state === "failure" && hasOutput);
-  const href = webUrl(check.html_url);
-  const time = runtime(check);
+function JobItem({
+  check,
+  selected,
+  onSelect,
+}: {
+  check: PullRequestCheck;
+  selected: boolean;
+  onSelect: (checkID: number) => void;
+}) {
+  const duration =
+    check.started_at && check.completed_at
+      ? formatDuration(
+          new Date(check.completed_at).getTime() - new Date(check.started_at).getTime(),
+        )
+      : "";
 
   return (
     <li>
-      <div className="flex items-center gap-3 px-4 py-2.5 text-[14px] text-[#d7dfeb]">
-        {stateIcon[state]}
-        {hasOutput ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            className="flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit hover:text-white"
-            onClick={() => setOpen((value) => !value)}
-          >
-            <ChevronRight
-              aria-hidden="true"
-              className={`size-4 shrink-0 text-[#8e9bae] transition-transform ${open ? "rotate-90" : ""}`}
-            />
-            <span className="truncate">{check.name}</span>
-          </button>
-        ) : (
-          <span className="min-w-0 flex-1 truncate">{check.name}</span>
-        )}
-        {time && <span className="text-[13.5px] text-[#a7b3c5]">{time}</span>}
-        {href && (
-          <a
-            href={href}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="text-[13.5px] text-[#719bff] hover:text-[#d2e0ff]"
-          >
-            Details
-          </a>
-        )}
-      </div>
-      {open && hasOutput && (
-        <div className="border-t border-[#1b2028] bg-[#0e1115] px-5 py-3">
-          {check.title.trim() && (
-            <p className="m-0 mb-2 text-[14px] font-semibold text-white">{check.title}</p>
-          )}
-          {check.summary.trim() && (
-            <MarkdownView markdown={check.summary} className="pr-comment-body text-[14px]" />
-          )}
-        </div>
-      )}
+      <button
+        type="button"
+        aria-current={selected ? "true" : undefined}
+        disabled={check.id <= 0}
+        className={`flex w-full items-center gap-2.5 rounded-lg border-0 px-2.5 py-2 text-left text-[14px] disabled:cursor-default disabled:opacity-100 ${
+          selected
+            ? "bg-[#1a2133] text-white"
+            : "bg-transparent text-[#c5cfdd] enabled:hover:bg-[#14181e]"
+        }`}
+        onClick={() => onSelect(check.id)}
+      >
+        <CheckStateIcon state={checkState(check)} className="size-[18px]" />
+        <span className="min-w-0 flex-1 truncate">{check.name}</span>
+        {duration && <span className="text-[13px] text-[#8e9bae]">{duration}</span>}
+      </button>
     </li>
   );
 }

@@ -35,13 +35,16 @@ import {
   useSetFilesViewed,
 } from "../queries/pull-request-review";
 
-type ReviewSearch = { file?: string; view?: "conversation" | "checks" };
+type ReviewSearch = { file?: string; view?: "conversation" | "checks"; check?: number };
 
 export const Route = createFileRoute("/$projectSlug/pulls_/$pullId")({
   staticData: { section: "pulls" },
   validateSearch: (search: Record<string, unknown>): ReviewSearch => ({
     ...(typeof search.file === "string" && search.file ? { file: search.file } : {}),
     ...(search.view === "conversation" || search.view === "checks" ? { view: search.view } : {}),
+    ...(Number.isInteger(Number(search.check)) && Number(search.check) > 0
+      ? { check: Number(search.check) }
+      : {}),
   }),
   component: PullRequestReviewPage,
 });
@@ -292,7 +295,16 @@ function PullRequestReviewPage() {
           onOpenFile={(path) => void navigate({ search: { file: path } })}
         />
       ) : checksView ? (
-        <ChecksTab review={data} projectKey={project.key} pullID={pullID} />
+        <ChecksTab
+          review={data}
+          projectKey={project.key}
+          pullID={pullID}
+          selectedID={search.check}
+          onSelect={(check) =>
+            void navigate({ search: { file: search.file, view: "checks", check }, replace: true })
+          }
+          onOpenFile={(path) => void navigate({ search: { file: path } })}
+        />
       ) : (
         <div className="relative flex min-h-0 flex-1">
           <aside

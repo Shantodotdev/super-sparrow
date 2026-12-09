@@ -50,7 +50,7 @@ Super Sparrow already has the hard pieces:
 - **Live updates** from webhooks and SSE; Pulldash runs entirely in the browser and has no webhook listener.
 - **Server-side caching by SHA** and **pre-warming** of file lists when a push arrives.
 - **Pre-parsing the next and previous files** so `J`/`K` file switching is instant.
-- **Whole files**: every diff shows the full file, with its unchanged lines; nothing starts folded.
+- **Nothing folded**: a diff shows its hunks with expandable context like GitHub, a Full file switch in the toolbar shows every line, and no file starts folded.
 - **Super Sparrow integration** (section 8): findings on the diff, the linked issue's plan beside it, and PR threads available to agents.
 
 ## 4. Database and Store
@@ -128,6 +128,11 @@ The GitHub App must subscribe to the **Pull request review thread** event; add i
 - `GET /api/projects/{key}/pull-requests/{id}/file-content?ref=&path=` (`signedIn`): `{ path, ref, content, binary, too_large }`.
 - `PUT /api/projects/{key}/pull-requests/{id}/viewed-files` (`humanOnly`): `{ files: [{ path, file_sha }], viewed }`.
 - `POST /api/projects/{key}/pull-requests/{id}/refresh` (`signedIn`).
+- `GET /api/projects/{key}/pull-requests/{id}/checks` (`signedIn`): `{ checks }`, read from GitHub now, past the cache.
+- `GET /api/projects/{key}/pull-requests/{id}/checks/{check}` (`signedIn`): `{ id, status, conclusion, started_at, completed_at, steps_status, steps, annotations }` for one check run of the head.
+- `GET /api/projects/{key}/pull-requests/{id}/checks/{check}/log` (`signedIn`): `{ log, available, truncated }`.
+
+The Checks tab lists workflows and jobs and shows the selected job's steps, annotations, and log in collapsible groups. A running job refreshes every few seconds and follows its log. Steps and logs need the App's read-only Actions permission; without it the tab shows a note and a link to GitHub.
 
 The CSP needs no change: without a `worker-src` directive, workers fall back to `script-src 'self'`, which already allows the same-origin worker files Vite builds.
 
@@ -225,7 +230,7 @@ A `useSyncExternalStore` store for short-lived interaction state only. Server da
    - One virtual list of hunks, skip blocks, threads, findings, and the composer, with measured heights for threads and composers.
    - Unified and split layouts; split comments go to `LEFT` or `RIGHT` by column.
    - A hover `+` on lines inside hunks and Shift+click for ranges. Unchanged lines outside the hunks cannot take line comments (GitHub refuses them); the file header offers a **file comment** instead.
-   - Unchanged lines between hunks, read at the head.
+   - "Show 20 more lines" and "Show all" on the skip rows between hunks, and the Full file switch, read at the head.
    - A banner on files whose diff was rebuilt because GitHub left out the patch.
    - **Changed since viewed** files offer "Show changes since I viewed it", diffing the file between the recorded head and the current head.
    - Whitespace-insensitive and wrapped-line modes, computed client-side.

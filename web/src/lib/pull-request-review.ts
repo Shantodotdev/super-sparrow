@@ -29,6 +29,7 @@ export type ReviewThread = {
 };
 
 export type PullRequestCheck = {
+  id: number;
   name: string;
   status: string;
   conclusion: string;
@@ -113,6 +114,38 @@ export function checkOutcome(check: PullRequestCheck): Exclude<CheckSummary, "no
     ? "failure"
     : "success";
 }
+
+export type JobStep = {
+  number: number;
+  name: string;
+  status: string;
+  conclusion: string;
+  started_at: string | null;
+  completed_at: string | null;
+};
+
+export type CheckAnnotation = {
+  path: string;
+  start_line: number;
+  end_line: number;
+  level: string;
+  title: string;
+  message: string;
+};
+
+/** One check run with the steps of its workflow job and its annotations. */
+export type CheckJob = {
+  id: number;
+  status: string;
+  conclusion: string;
+  started_at: string | null;
+  completed_at: string | null;
+  steps_status: "available" | "needs_actions_access" | "not_a_workflow_job";
+  steps: JobStep[];
+  annotations: CheckAnnotation[];
+};
+
+export type CheckLog = { log: string; available: boolean; truncated: boolean };
 
 export type CheckState = "failure" | "pending" | "skipped" | "success";
 

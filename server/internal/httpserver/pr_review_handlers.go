@@ -118,3 +118,75 @@ func (s *server) setPullRequestFilesViewed(w http.ResponseWriter, r *http.Reques
 	writeJSON(w, http.StatusOK, map[string]any{"viewed_files": files})
 	return nil
 }
+
+// checkFromPath reads the {check} path value, a check run ID.
+func checkFromPath(r *http.Request) (int64, error) {
+	value := r.PathValue("check")
+	id, err := strconv.ParseInt(value, 10, 64)
+	if err != nil || id < 1 || strconv.FormatInt(id, 10) != value {
+		return 0, &store.ValidationError{Field: "check", Message: "must be a positive whole number"}
+	}
+	return id, nil
+}
+
+// getPullRequestChecks reads the pull request's checks from GitHub now, past the cache.
+func (s *server) getPullRequestChecks(w http.ResponseWriter, r *http.Request) error {
+	id, err := pullRequestFromPath(r)
+	if err != nil {
+		return err
+	}
+	if err := s.requireGitHubApp(); err != nil {
+		return err
+	}
+
+	checks, err := s.github.LiveChecks(r.Context(), r.PathValue("key"), id)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"checks": checks})
+	return nil
+}
+
+// getPullRequestCheck returns one check run with the steps of its job and its annotations.
+func (s *server) getPullRequestCheck(w http.ResponseWriter, r *http.Request) error {
+	id, err := pullRequestFromPath(r)
+	if err != nil {
+		return err
+	}
+	check, err := checkFromPath(r)
+	if err != nil {
+		return err
+	}
+	if err := s.requireGitHubApp(); err != nil {
+		return err
+	}
+
+	job, err := s.github.GetCheckJob(r.Context(), r.PathValue("key"), id, check)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, job)
+	return nil
+}
+
+// getPullRequestCheckLog returns the text log of the job behind one check run.
+func (s *server) getPullRequestCheckLog(w http.ResponseWriter, r *http.Request) error {
+	id, err := pullRequestFromPath(r)
+	if err != nil {
+		return err
+	}
+	check, err := checkFromPath(r)
+	if err != nil {
+		return err
+	}
+	if err := s.requireGitHubApp(); err != nil {
+		return err
+	}
+
+	log, err := s.github.GetCheckLog(r.Context(), r.PathValue("key"), id, check)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, log)
+	return nil
+}

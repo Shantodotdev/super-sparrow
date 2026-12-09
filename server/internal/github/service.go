@@ -28,6 +28,9 @@ type Service struct {
 	logger   *slog.Logger
 	jobs     sync.WaitGroup
 	cache    *prCache
+
+	headChecksMu sync.Mutex
+	headChecks   map[headChecksKey]headChecksEntry
 }
 
 // NewService returns a service. app is nil when the GitHub App is not configured, in which case
@@ -40,7 +43,7 @@ func NewService(st *store.Store, app *App, notifier Notifier, logger *slog.Logge
 	case logger == nil:
 		return nil, errors.New("create GitHub service: the logger is required")
 	}
-	s := &Service{store: st, app: app, notifier: notifier, logger: logger}
+	s := &Service{store: st, app: app, notifier: notifier, logger: logger, headChecks: map[headChecksKey]headChecksEntry{}}
 	s.cache = newPRCache(time.Now, &s.jobs)
 	return s, nil
 }

@@ -101,6 +101,8 @@ type Author struct {
 
 // Check is a check run or commit status on the pull request's head.
 type Check struct {
+	// ID is the check run's ID; for a GitHub Actions check it is also the workflow job's ID.
+	ID         int64  `json:"id"`
 	Name       string `json:"name"`
 	Status     string `json:"status"`
 	Conclusion string `json:"conclusion"`
@@ -934,6 +936,9 @@ func mergeMethods(repository *graphQLRepository) []string {
 	return methods
 }
 
+// maxCheckPages bounds how many pages of check runs are read, 100 runs each.
+const maxCheckPages = 5
+
 // maxCheckSummary caps the Markdown a check run reports, since a run can send up to 64 KB.
 const maxCheckSummary = 4000
 
@@ -942,28 +947,43 @@ const maxCheckSummary = 4000
 func (s *Service) readChecks(ctx context.Context, repository store.GitHubRepository, sha string) ([]Check, error) {
 	base := repositoryPath(repository.FullName) + "/commits/" + url.PathEscape(sha)
 
-	var runs struct {
-		CheckRuns []struct {
-			Name        string     `json:"name"`
-			Status      string     `json:"status"`
-			Conclusion  string     `json:"conclusion"`
-			HTMLURL     string     `json:"html_url"`
-			StartedAt   *time.Time `json:"started_at"`
-			CompletedAt *time.Time `json:"completed_at"`
-			App         *struct {
-				Name string `json:"name"`
-			} `json:"app"`
-			CheckSuite *struct {
-				ID int64 `json:"id"`
-			} `json:"check_suite"`
-			Output struct {
-				Title   string `json:"title"`
-				Summary string `json:"summary"`
-			} `json:"output"`
-		} `json:"check_runs"`
+	type checkRunPayload struct {
+		ID          int64      `json:"id"`
+		Name        string     `json:"name"`
+		Status      string     `json:"status"`
+		Conclusion  string     `json:"conclusion"`
+		HTMLURL     string     `json:"html_url"`
+		StartedAt   *time.Time `json:"started_at"`
+		CompletedAt *time.Time `json:"completed_at"`
+		App         *struct {
+			Name string `json:"name"`
+		} `json:"app"`
+		CheckSuite *struct {
+			ID int64 `json:"id"`
+		} `json:"check_suite"`
+		Output struct {
+			Title   string `json:"title"`
+			Summary string `json:"summary"`
+		} `json:"output"`
 	}
-	if err := s.app.getAsInstallation(ctx, repository.InstallationID, base+"/check-runs?per_page=100", &runs); err != nil {
-		return nil, fmt.Errorf("read check runs of %s: %w", repository.FullName, err)
+	var runs struct {
+		CheckRuns []checkRunPayload `json:"check_runs"`
+	}
+	for page := 1; page <= maxCheckPages; page++ {
+		path := base + "/check-runs?per_page=100"
+		if page > 1 {
+			path += "&page=" + strconv.Itoa(page)
+		}
+		var list struct {
+			CheckRuns []checkRunPayload `json:"check_runs"`
+		}
+		if err := s.app.getAsInstallation(ctx, repository.InstallationID, path, &list); err != nil {
+			return nil, fmt.Errorf("read check runs of %s: %w", repository.FullName, err)
+		}
+		runs.CheckRuns = append(runs.CheckRuns, list.CheckRuns...)
+		if len(list.CheckRuns) < 100 {
+			break
+		}
 	}
 	var combined struct {
 		Statuses []struct {
@@ -983,7 +1003,7 @@ func (s *Service) readChecks(ctx context.Context, repository store.GitHubReposit
 	checks := make([]Check, 0, len(runs.CheckRuns)+len(combined.Statuses))
 	for _, run := range runs.CheckRuns {
 		check := Check{
-			Name: run.Name, Status: run.Status, Conclusion: run.Conclusion, HTMLURL: run.HTMLURL,
+			ID: run.ID, Name: run.Name, Status: run.Status, Conclusion: run.Conclusion, HTMLURL: run.HTMLURL,
 			StartedAt: run.StartedAt, CompletedAt: run.CompletedAt,
 			Title: run.Output.Title, Summary: truncateRunes(run.Output.Summary, maxCheckSummary),
 		}
@@ -1031,7 +1051,7 @@ func (s *Service) readWorkflowRuns(ctx context.Context, repository store.GitHubR
 	path := repositoryPath(repository.FullName) + "/actions/runs?per_page=100&head_sha=" + url.QueryEscape(sha)
 	if err := s.app.getAsInstallation(ctx, repository.InstallationID, path, &list); err != nil {
 		var apiErr *APIError
-		if errors.As(err, &apiErr) && (apiErr.Status == http.StatusForbidden || apiErr.Status == http.StatusNotFound) {
+		if errors.As(err, &apiErr) && (apiErr.Status == http.StatusNotFound || apiErr.Status == http.StatusForbidden && !rateLimited(apiErr)) {
 			return map[int64]workflowRun{}, nil
 		}
 		return nil, fmt.Errorf("read workflow runs of %s: %w", repository.FullName, err)
