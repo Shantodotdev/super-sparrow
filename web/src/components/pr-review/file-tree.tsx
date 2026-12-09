@@ -82,13 +82,13 @@ export function FileTree({
       return (
         <li key={`d:${node.path}`}>
           <div
-            className="group flex h-8 items-center gap-1.5 pr-7 text-[14px] text-[#b6c2d3] hover:bg-[#14181e]"
+            className="group relative flex h-8 items-center gap-1.5 pr-7 text-[14px] text-[#b6c2d3] hover:bg-[#14181e]"
             style={indent}
           >
             <button
               type="button"
               aria-expanded={!isCollapsed}
-              className="flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit"
+              className="flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit after:absolute after:inset-0 after:content-['']"
               onClick={() =>
                 setCollapsed((current) => {
                   const next = new Set(current);
@@ -133,7 +133,7 @@ export function FileTree({
     return (
       <li key={`f:${file.path}`}>
         <div
-          className={`group flex h-8 items-center gap-1.5 pr-7 text-[14px] ${selected ? "bg-[#1a2133] text-white" : "text-[#c5cfdd] hover:bg-[#14181e]"}`}
+          className={`group relative flex h-8 items-center gap-1.5 pr-7 text-[14px] ${selected ? "bg-[#1a2133] text-white" : "text-[#c5cfdd] hover:bg-[#14181e]"}`}
           style={indent}
         >
           {/* The viewed mark sits in the space a folder's chevron takes, before the icon. */}
@@ -151,7 +151,7 @@ export function FileTree({
             type="button"
             aria-current={selected ? "true" : undefined}
             title={file.previous_path ? `${file.previous_path} → ${file.path}` : file.path}
-            className={`flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit ${status === "viewed" && !selected ? "opacity-60" : ""}`}
+            className={`flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 text-left text-inherit after:absolute after:inset-0 after:content-[''] ${status === "viewed" && !selected ? "opacity-60" : ""}`}
             onClick={() => onSelect(file.path)}
           >
             <MaterialIcon path={file.path} />
@@ -249,7 +249,7 @@ function ViewedToggle({
       aria-label={label}
       title={title}
       onClick={onToggle}
-      className={`grid size-4 shrink-0 place-items-center border-0 bg-transparent p-0 focus-visible:opacity-100 ${
+      className={`relative z-10 grid size-4 shrink-0 place-items-center border-0 bg-transparent p-0 focus-visible:opacity-100 ${
         checked
           ? "text-[#1f9d5c]"
           : "text-[#8e9bae] opacity-0 group-hover:opacity-100 hover:text-[#2ee68a]"
