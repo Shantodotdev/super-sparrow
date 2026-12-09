@@ -8,6 +8,7 @@ import type { Issue, IssueStatus } from "../lib/types";
 import { Icon } from "./icon";
 import { IssueDragPreview } from "./issue-drag-preview";
 import { useIssueContextMenu } from "./issue-context-menu";
+import { useIssuePointerPreload } from "../hooks/use-pointer-preload";
 import { LabelChips } from "./label-chips";
 import { Person } from "./person";
 
@@ -22,6 +23,7 @@ export function IssueBoard({ issues, statusFilter }: IssueBoardProps) {
   const columns = issueStatuses.filter((status) => !statusFilter || status === statusFilter);
   const moveIssue = useMoveIssueStatus();
   const contextMenu = useIssueContextMenu();
+  const pointerPreload = useIssuePointerPreload();
   const { dragged, dropTarget, origin, dragProps } = useIssueDrag(moveIssue);
 
   return (
@@ -69,6 +71,11 @@ export function IssueBoard({ issues, statusFilter }: IssueBoardProps) {
                   {...dragProps(issue)}
                   onContextMenu={contextMenu.open(issue)}
                   data-shortcut-row
+                  {...pointerPreload({
+                    projectSlug: projectSlug(issue.project_id),
+                    issue: issue.key,
+                  })}
+                  preload={false}
                   to="/$projectSlug/issues/$issue"
                   params={{ projectSlug: projectSlug(issue.project_id), issue: issue.key }}
                 >

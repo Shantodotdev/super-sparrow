@@ -23,6 +23,7 @@ import { useActorTitle } from "./person";
 import { Icon } from "./icon";
 import { IssueDragPreview } from "./issue-drag-preview";
 import { useIssueContextMenu } from "./issue-context-menu";
+import { useIssuePointerPreload } from "../hooks/use-pointer-preload";
 import { IssueSelectionBar } from "./issue-selection-bar";
 import { LabelChips } from "./label-chips";
 
@@ -47,6 +48,7 @@ export function IssueList({
   const actorTitle = useActorTitle();
   const moveIssue = useMoveIssueStatus();
   const contextMenu = useIssueContextMenu();
+  const pointerPreload = useIssuePointerPreload();
   const listRef = useRef<HTMLDivElement>(null);
   const { dragged, dropTarget, origin, dragProps } = useIssueDrag(moveIssue);
 
@@ -182,6 +184,11 @@ export function IssueList({
                           {...dragProps(issue)}
                           onContextMenu={contextMenu.open(issue)}
                           data-shortcut-row
+                          {...pointerPreload({
+                            projectSlug: projectSlug(issue.project_id),
+                            issue: issue.key,
+                          })}
+                          preload={false}
                           to="/$projectSlug/issues/$issue"
                           params={{ projectSlug: projectSlug(issue.project_id), issue: issue.key }}
                         >

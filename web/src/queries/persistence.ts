@@ -10,19 +10,16 @@ export const queryCacheMaxAge = 60 * 60 * 1000;
 
 const storageKey = "super-sparrow:query-cache:v1";
 const legacyPreviewKey = "super-sparrow:page-preview:v1";
+// Only the lists every page starts from. Per-issue data (the issue, its comments, findings, and
+// history) is left out: hovering rows loads many issues ahead, and writing all of them out on
+// every change made scrolling long lists lag.
 const resources = new Set([
   "me",
   "projects",
   "issues",
-  "issue",
-  "subissues",
   "actors",
   "labels",
   "milestones",
-  "findings",
-  "review-rounds",
-  "comments",
-  "activity",
   "tokens",
   "sessions",
 ]);
