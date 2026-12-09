@@ -4,6 +4,7 @@ import { findingStatusLabel, severityDot } from "../../lib/finding-status";
 import { formatRelative, webUrl } from "../../lib/format";
 import { isOwnComment, type ReviewComment, type ReviewThread } from "../../lib/pull-request-review";
 import { MarkdownView } from "../markdown-view";
+import { ButtonContent } from "./button-content";
 import { buttonClass, CommentBox } from "./comment-box";
 import { authorName, GitHubAvatar } from "./github-author";
 import { ThreadFindingForm } from "./thread-finding-form";
@@ -142,7 +143,7 @@ export function Thread({
             onChange={setReply}
             placeholder="Reply…"
             submitLabel="Reply"
-            pending={writes.reply.isPending}
+            pending={writes.reply.isPending && writes.reply.variables?.commentId === first?.id}
             disabledReason={disabledReason}
             onCancel={() => setReplying(false)}
             onSubmit={() =>
@@ -177,8 +178,12 @@ export function Thread({
               writes.resolve.mutate({ threadId: thread.id, resolved: !thread.is_resolved })
             }
           >
-            <CheckCircle2 aria-hidden="true" className="size-4" />
-            {thread.is_resolved ? "Unresolve" : "Resolve"}
+            <ButtonContent
+              pending={writes.resolve.isPending && writes.resolve.variables?.threadId === thread.id}
+            >
+              <CheckCircle2 aria-hidden="true" className="size-4" />
+              {thread.is_resolved ? "Unresolve" : "Resolve"}
+            </ButtonContent>
           </button>
           {linkedIssue && !finding && (
             <button
@@ -278,7 +283,7 @@ export function CommentItem({
             onChange={setText}
             placeholder="Edit comment"
             submitLabel="Save"
-            pending={writes.edit.isPending}
+            pending={writes.edit.isPending && writes.edit.variables?.commentId === comment.id}
             disabledReason={null}
             onCancel={() => setEditing(false)}
             onSubmit={() =>
@@ -316,7 +321,13 @@ export function CommentItem({
                 )
               }
             >
-              Delete
+              <ButtonContent
+                pending={
+                  writes.remove.isPending && writes.remove.variables?.commentId === comment.id
+                }
+              >
+                Delete
+              </ButtonContent>
             </button>
           </div>
         )}

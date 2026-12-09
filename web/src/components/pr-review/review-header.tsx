@@ -32,6 +32,7 @@ import {
   type ReviewStore,
 } from "../../lib/pr-review-store";
 import { FloatingMenu } from "../floating-menu";
+import { ButtonContent } from "./button-content";
 import { buttonClass, primaryButtonClass } from "./comment-box";
 import { authorName, GitHubAvatar } from "./github-author";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
@@ -92,7 +93,9 @@ export function ReviewHeader({
               title={access.ready ? undefined : access.reason}
               onClick={() => writes.setState.mutate(pull.state === "open" ? "closed" : "open")}
             >
-              {pull.state === "open" ? "Close" : "Reopen"}
+              <ButtonContent pending={writes.setState.isPending}>
+                {pull.state === "open" ? "Close" : "Reopen"}
+              </ButtonContent>
             </button>
           )}
           {pull.state === "open" && <MergeButton review={review} writes={writes} access={access} />}
@@ -486,7 +489,9 @@ function MergeButton({
                 )
               }
             >
-              {writes.merge.isPending ? "Merging…" : mergeMethodLabels[chosen]}
+              <ButtonContent pending={writes.merge.isPending}>
+                {mergeMethodLabels[chosen]}
+              </ButtonContent>
             </button>
           </div>
         </FloatingMenu>

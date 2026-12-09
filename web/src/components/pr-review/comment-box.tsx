@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { matchesChord } from "../../lib/shortcuts";
 import { useKeyboardShortcuts } from "../keyboard-shortcuts-provider";
 
+import { ButtonContent } from "./button-content";
 export const buttonClass =
   "inline-flex items-center gap-1.5 rounded-[10px] border border-[#303641] bg-[#171a20] px-3.5 py-1.5 text-[14px] font-[550] text-[#d7dfeb] hover:bg-[#20252d] disabled:cursor-not-allowed disabled:opacity-50";
 export const primaryButtonClass =
@@ -93,7 +94,7 @@ export function CommentBox({
           </button>
         )}
         <button type="button" className={primaryButtonClass} disabled={blocked} onClick={onSubmit}>
-          {pending ? "Posting…" : submitLabel}
+          <ButtonContent pending={pending}>{submitLabel}</ButtonContent>
         </button>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { Bot, ChevronDown, ChevronRight } from "lucide-react";
 import { findingStatusLabel, severityDot, severityLabel } from "../../lib/finding-status";
 import type { Finding } from "../../lib/types";
 import { useChangeFindingStatus, type Decision } from "../../queries/findings";
+import { ButtonContent } from "./button-content";
 import { buttonClass } from "./comment-box";
 
 const decisions: { status: Decision; label: string }[] = [
@@ -54,7 +55,11 @@ export function FindingNote({ finding }: { finding: Finding }) {
               disabled={change.isPending}
               onClick={() => change.mutate({ finding, status: decision.status })}
             >
-              {decision.label}
+              <ButtonContent
+                pending={change.isPending && change.variables?.status === decision.status}
+              >
+                {decision.label}
+              </ButtonContent>
             </button>
           ))}
         </div>

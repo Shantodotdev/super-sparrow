@@ -7,6 +7,7 @@ import {
 } from "../../lib/pull-request-review";
 import type { FindingSeverity } from "../../lib/types";
 import { useCreateFindingFromThread } from "../../queries/reviews";
+import { ButtonContent } from "./button-content";
 import { buttonClass, primaryButtonClass } from "./comment-box";
 
 const severities: { value: FindingSeverity; label: string }[] = [
@@ -155,7 +156,7 @@ export function ThreadFindingForm({
           Cancel
         </button>
         <button type="submit" className={primaryButtonClass} disabled={!ready || create.isPending}>
-          {create.isPending ? "Filing…" : "Create finding"}
+          <ButtonContent pending={create.isPending}>Create finding</ButtonContent>
         </button>
       </div>
     </form>
