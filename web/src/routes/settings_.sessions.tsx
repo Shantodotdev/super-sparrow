@@ -6,6 +6,7 @@ import { SettingsHeader } from "../components/settings-header";
 import { useToast } from "../components/toast";
 import type { Session } from "../lib/types";
 import { clearQueryCache } from "../queries/persistence";
+import { RowsSkeleton } from "../components/skeleton";
 
 export const Route = createFileRoute("/settings_/sessions")({
   staticData: { section: "settings" },
@@ -35,7 +36,7 @@ function SessionsPage() {
       <SettingsHeader />
       <section className="grid gap-4 p-8">
         {sessions.error && <p role="alert">{sessions.error.message}</p>}
-        {sessions.isPending && <p>Loading devices…</p>}
+        {sessions.isPending && <RowsSkeleton label="Loading devices" rows={3} />}
         {sessions.data?.map((session) => (
           <div
             key={session.id}

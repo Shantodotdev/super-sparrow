@@ -12,7 +12,7 @@ import { IssueTextField } from "../components/issue-text-field";
 import { IssueProperties } from "../components/issue-properties";
 import { NotFoundState } from "../components/not-found-state";
 import { IssueReviews } from "../components/issue-reviews";
-import { IssueDetailSkeleton } from "../components/skeleton";
+import { IssueDetailSkeleton, RowsSkeleton } from "../components/skeleton";
 import { SubissueList } from "../components/subissue-list";
 import { subissuesQuery } from "../queries/subissues";
 import { Tabs } from "../components/tabs";
@@ -305,9 +305,7 @@ function IssueDetail({ issue }: IssueDetailProps) {
           )}
           {(tab === "rounds" || tab === "findings") &&
             (roundsQueryResult.isPending || findingsQueryResult.isPending ? (
-              <p role="status" className="muted py-[20px] text-[#a2aec2]">
-                Loading reviews…
-              </p>
+              <RowsSkeleton label="Loading reviews" className="py-[20px]" />
             ) : (
               <IssueReviews
                 issue={issue}
@@ -321,11 +319,7 @@ function IssueDetail({ issue }: IssueDetailProps) {
             ))}
           {tab === "activity" && (
             <div className="px-0 py-[20px]">
-              {activity.isPending && (
-                <p role="status" className="muted text-[#a2aec2]">
-                  Loading activity…
-                </p>
-              )}
+              {activity.isPending && <RowsSkeleton label="Loading activity" />}
               {activity.data && activity.data.length === 0 && (
                 <p className="muted text-[#a2aec2]">No activity yet.</p>
               )}

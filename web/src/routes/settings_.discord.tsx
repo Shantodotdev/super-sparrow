@@ -4,6 +4,7 @@ import { RefreshCw } from "lucide-react";
 import { SettingsHeader } from "../components/settings-header";
 import { apiGet, apiWrite } from "../lib/api";
 import { meQuery } from "../queries/project";
+import { RowsSkeleton } from "../components/skeleton";
 
 type DiscordGuildStatus = "pending" | "approved" | "revoked";
 
@@ -86,13 +87,7 @@ function DiscordSettingsPage() {
     <>
       <SettingsHeader />
       <main className="grid gap-[22px] px-[32px] py-[20px] max-[700px]:p-[16px]">
-        {identity.isPending && (
-          <section className={panelClass}>
-            <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
-              Loading Discord settings…
-            </p>
-          </section>
-        )}
+        {identity.isPending && <RowsSkeleton label="Loading Discord settings" />}
         {identity.isError && (
           <p className={errorClass} role="alert">
             {identity.error.message}
@@ -169,11 +164,7 @@ function DiscordLinks() {
         </p>
       )}
 
-      {links.isPending && (
-        <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
-          Loading linked members…
-        </p>
-      )}
+      {links.isPending && <RowsSkeleton label="Loading linked members" rows={3} />}
 
       {links.data && rows.length === 0 && (
         <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
@@ -298,11 +289,7 @@ function DiscordServers() {
         </p>
       )}
 
-      {inventory.isPending && (
-        <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
-          Loading Discord servers…
-        </p>
-      )}
+      {inventory.isPending && <RowsSkeleton label="Loading Discord servers" rows={3} />}
 
       {data && !data.enabled && (
         <p className="m-0 text-[13px] text-[#a2aec2]">

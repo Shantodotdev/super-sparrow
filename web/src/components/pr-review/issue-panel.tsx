@@ -6,6 +6,7 @@ import { issueQuery } from "../../queries/issues";
 import { issueFindingsQuery } from "../../queries/issue-resources";
 import { MarkdownView } from "../markdown-view";
 import { MaterialIcon } from "./material-icon";
+import { TextSkeleton } from "../skeleton";
 
 /**
  * The linked issue beside the diff: its plan, so the code can be checked against it, and its
@@ -47,7 +48,7 @@ export function IssuePanel({
           params={{ projectSlug, issue: issueKey }}
           className="min-w-0 flex-1 truncate text-[15px] font-semibold text-white hover:text-[#d2e0ff]"
         >
-          <span className="font-medium text-[#9aa6b8]">{issueKey}</span> {issue.data?.title ?? "…"}
+          <span className="font-medium text-[#9aa6b8]">{issueKey}</span> {issue.data?.title}
         </Link>
         <button
           type="button"
@@ -108,10 +109,10 @@ export function IssuePanel({
         <h2 className="m-0 mb-3 text-[14px] font-semibold text-white">Plan</h2>
         {issue.data?.plan?.trim() ? (
           <MarkdownView markdown={issue.data.plan ?? ""} className="text-[14px]" />
+        ) : issue.isPending ? (
+          <TextSkeleton label="Loading plan" />
         ) : (
-          <p className="m-0 text-[14px] text-[#a7b3c5]">
-            {issue.isPending ? "Loading…" : "No plan written."}
-          </p>
+          <p className="m-0 text-[14px] text-[#a7b3c5]">No plan written.</p>
         )}
       </div>
     </aside>

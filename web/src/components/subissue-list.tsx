@@ -19,6 +19,7 @@ import { useIssueDrag } from "../hooks/use-issue-drag";
 import { useDragAutoscroll } from "../hooks/use-drag-autoscroll";
 import { useToast } from "./toast";
 import { useAttachmentUploads } from "../queries/attachments";
+import { RowsSkeleton } from "./skeleton";
 
 /** Shows an issue's lightweight children, each opening in a side drawer for editing. */
 export function SubissueList({
@@ -66,11 +67,7 @@ export function SubissueList({
           <Icon name="plus" className="size-4" />
         </button>
       </div>
-      {subissuesResult.isPending && (
-        <p role="status" className="muted mt-[3px] text-[12px] text-[#a2aec2]">
-          Loading subissues…
-        </p>
-      )}
+      {subissuesResult.isPending && <RowsSkeleton label="Loading subissues" rows={3} />}
       {!subissuesResult.isPending && subissues.length === 0 && (
         <p className="muted mt-[3px] text-[12px] text-[#a2aec2]">No subissues yet.</p>
       )}

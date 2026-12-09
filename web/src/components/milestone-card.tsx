@@ -3,6 +3,7 @@ import { Pencil } from "lucide-react";
 import { milestoneStatusLabel, type MilestoneProgress } from "../lib/milestones";
 import type { Milestone, MilestoneStatus } from "../lib/types";
 import { Icon, type IconName } from "./icon";
+import { TextSkeleton } from "./skeleton";
 
 const statusStyle: Record<MilestoneStatus, string> = {
   planned: "border-[#343b46] bg-[#20242b] text-[#aebbd0]",
@@ -105,10 +106,15 @@ export function MilestoneCard({
                 ))}
             </ul>
           </>
-        ) : (
+        ) : progressError ? (
           <p className="text-[13px] text-[#95a3b8] @max-[1100px]:order-1 @max-[1100px]:basis-full">
-            {progressError ? "Issue progress unavailable" : "Loading issue progress…"}
+            Issue progress unavailable
           </p>
+        ) : (
+          <TextSkeleton
+            label="Loading issue progress"
+            className="w-40 @max-[1100px]:order-1 @max-[1100px]:basis-full"
+          />
         )}
         <button
           type="button"

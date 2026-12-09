@@ -37,9 +37,8 @@ export function ViewerMessage({ children, action }: { children: ReactNode; actio
 export function ViewerLoading({ label }: { label: string }) {
   return (
     <ViewerMessage>
-      <span className="inline-flex items-center gap-2">
-        <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
-        {label}
+      <span role="status" aria-label={label} className="inline-flex">
+        <LoaderCircle size={24} className="animate-spin" aria-hidden="true" />
       </span>
     </ViewerMessage>
   );

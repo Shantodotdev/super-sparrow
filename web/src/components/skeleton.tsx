@@ -1,3 +1,5 @@
+import { LoaderCircle } from "lucide-react";
+
 /** A pulsing dark placeholder block used inside loading skeletons. */
 function Bone({ className }: { className: string }) {
   return (
@@ -189,6 +191,135 @@ export function PageContentSkeleton() {
           <Bone key={index} className="h-14 w-full rounded-[8px]" />
         ))}
       </div>
+    </div>
+  );
+}
+
+/** A centered spinner for content that loads as one piece, such as a file. */
+export function Spinner({ label, className = "py-12" }: { label: string; className?: string }) {
+  return (
+    <div role="status" aria-label={label} className={`grid place-items-center ${className}`}>
+      <LoaderCircle
+        aria-hidden="true"
+        className="size-6 animate-spin text-[#719bff] motion-reduce:animate-none"
+      />
+    </div>
+  );
+}
+
+/** Placeholder lines of running text, such as a plan or a description. */
+export function TextSkeleton({ label, className = "" }: { label: string; className?: string }) {
+  return (
+    <div role="status" aria-label={label} className={`grid gap-3 ${className}`}>
+      {["w-full", "w-11/12", "w-4/5", "w-3/5"].map((width) => (
+        <Bone key={width} className={`h-4 ${width}`} />
+      ))}
+    </div>
+  );
+}
+
+/** Placeholder rows for a list of records. */
+export function RowsSkeleton({
+  label,
+  rows = 4,
+  className = "",
+}: {
+  label: string;
+  rows?: number;
+  className?: string;
+}) {
+  return (
+    <div role="status" aria-label={label} className={`grid gap-3 ${className}`}>
+      {Array.from({ length: rows }).map((_, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-3 rounded-[10px] border border-[#1d222b] bg-[#0d0f12] px-4 py-3.5"
+        >
+          <Bone className="size-8 shrink-0 rounded-full" />
+          <div className="grid min-w-0 flex-1 gap-2">
+            <Bone className="h-4 w-2/3" />
+            <Bone className="h-3 w-1/3" />
+          </div>
+          <Bone className="h-6 w-16 shrink-0 rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Placeholder comments: an avatar beside a name and two lines of text. */
+export function CommentsSkeleton({ className = "" }: { className?: string }) {
+  return (
+    <div role="status" aria-label="Loading comments" className={`grid gap-5 ${className}`}>
+      {["w-4/5", "w-3/5", "w-2/3"].map((width) => (
+        <div key={width} className="flex gap-3">
+          <Bone className="size-9 shrink-0 rounded-full" />
+          <div className="grid flex-1 gap-2.5 pt-1">
+            <Bone className="h-3.5 w-36" />
+            <Bone className="h-4 w-full" />
+            <Bone className={`h-4 ${width}`} />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Indented placeholder rows matching the changed files tree. */
+export function FileTreeSkeleton() {
+  const rows = ["w-28", "w-40", "w-32", "w-44", "w-24", "w-36", "w-40", "w-28", "w-32"];
+
+  return (
+    <div role="status" aria-label="Loading files" className="grid gap-3.5 p-3">
+      {rows.map((width, index) => (
+        <div key={index} className={`flex items-center gap-2 ${index % 3 === 0 ? "" : "pl-6"}`}>
+          <Bone className="size-4 shrink-0" />
+          <Bone className={`h-4 ${width}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The pull request page's header, tabs, and either its files or its conversation. */
+export function PullRequestSkeleton({ conversation }: { conversation: boolean }) {
+  return (
+    <div
+      className="pr-review flex min-h-0 flex-1 flex-col bg-[#08090b]"
+      role="status"
+      aria-label="Loading pull request"
+    >
+      <div className="grid gap-3 border-b border-[#1d2128] px-6 py-4">
+        <div className="flex items-center gap-3">
+          <Bone className="h-7 w-20 rounded-full" />
+          <Bone className="h-7 w-full max-w-[460px]" />
+          <Bone className="ml-auto h-9 w-24 rounded-full" />
+          <Bone className="h-9 w-24 rounded-full" />
+        </div>
+        <div className="flex items-center gap-3">
+          <Bone className="size-6 rounded-full" />
+          <Bone className="h-4 w-full max-w-[380px]" />
+        </div>
+      </div>
+      <div className="flex gap-6 border-b border-[#1d2128] px-6 py-3.5">
+        <Bone className="h-5 w-16" />
+        <Bone className="h-5 w-28" />
+      </div>
+      {conversation ? (
+        <div className="mx-auto w-full max-w-[860px] px-6 py-6">
+          <Bone className="mb-6 h-28 w-full rounded-xl" />
+          <CommentsSkeleton />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          <div className="w-[320px] shrink-0 border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px] max-[900px]:hidden">
+            <FileTreeSkeleton />
+          </div>
+          <div className="min-w-0 flex-1">
+            <Spinner label="Loading diff" />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

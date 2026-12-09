@@ -8,6 +8,7 @@ import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { Input } from "./input";
 import { Modal } from "./modal";
+import { Spinner } from "./skeleton";
 
 type AvatarOption = { id: string; name: string; url: string };
 type ProfileModalProps = { actor: Actor; open: boolean; onClose: () => void };
@@ -114,7 +115,7 @@ export function ProfileModal({ actor, open, onClose }: ProfileModalProps) {
         </label>
         <fieldset className="mt-6 min-w-0 border-0 p-0">
           <legend className="mb-3 text-sm font-medium text-[#ccd5e1]">Avatar</legend>
-          {avatars.isPending && <p className="text-sm text-[#95a6bd]">Loading avatars…</p>}
+          {avatars.isPending && <Spinner label="Loading avatars" className="py-4" />}
           {avatars.error && (
             <p role="alert" className="text-sm text-[#f2a9ae]">
               {avatars.error.message}

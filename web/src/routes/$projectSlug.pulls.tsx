@@ -14,6 +14,7 @@ import {
 import type { Actor, PullRequest } from "../lib/types";
 import { pullRequestsQuery } from "../queries/github";
 import { actorsQuery } from "../queries/project";
+import { RowsSkeleton } from "../components/skeleton";
 
 export const Route = createFileRoute("/$projectSlug/pulls")({
   staticData: { section: "pulls" },
@@ -74,11 +75,7 @@ function PullRequestsPage() {
           ))}
         </div>
 
-        {pulls.isPending && (
-          <p role="status" className="muted text-[#a2aec2]">
-            Loading pull requests…
-          </p>
-        )}
+        {pulls.isPending && <RowsSkeleton label="Loading pull requests" rows={6} />}
         {pulls.error && (
           <p role="alert" className="text-[#f2a9ae]">
             {pulls.error.message}

@@ -16,6 +16,7 @@ import type {
 } from "../lib/types";
 import { githubInventoryQuery } from "../queries/github";
 import { actorsQuery, meQuery, projectsQuery } from "../queries/project";
+import { RowsSkeleton } from "../components/skeleton";
 
 const notLinked = "";
 
@@ -46,13 +47,7 @@ function GithubSettingsPage() {
     <>
       <SettingsHeader />
       <main className="grid gap-[22px] px-[32px] py-[20px] max-[700px]:p-[16px]">
-        {identity.isPending && (
-          <section className={panelClass}>
-            <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
-              Loading GitHub settings…
-            </p>
-          </section>
-        )}
+        {identity.isPending && <RowsSkeleton label="Loading GitHub settings" />}
         {identity.isError && (
           <p className={errorClass} role="alert">
             {identity.error.message}
@@ -89,13 +84,7 @@ function GithubInventory() {
 
   return (
     <>
-      {inventory.isPending && (
-        <section className={panelClass}>
-          <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
-            Loading GitHub settings…
-          </p>
-        </section>
-      )}
+      {inventory.isPending && <RowsSkeleton label="Loading GitHub settings" />}
       {inventory.error && (
         <p className={errorClass} role="alert">
           {inventory.error.message}

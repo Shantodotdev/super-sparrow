@@ -11,6 +11,7 @@ import { useActor } from "../queries/project";
 import { Avatar } from "./avatar";
 import { reviewActorName } from "../lib/review";
 import { MarkdownView } from "./markdown-view";
+import { CommentsSkeleton } from "./skeleton";
 
 type DiscussionProps = {
   issueKey: string;
@@ -72,11 +73,7 @@ export function Discussion({ issueKey, finding, variant = "default" }: Discussio
   return (
     <div className={`flex min-h-0 flex-1 flex-col ${variant === "review" ? "text-[14.5px]" : ""}`}>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        {commentsQueryResult.isPending && (
-          <p role="status" className="text-[13px] text-[#8290a4]">
-            Loading comments…
-          </p>
-        )}
+        {commentsQueryResult.isPending && <CommentsSkeleton />}
         {variant === "review" && !commentsQueryResult.isPending && comments.length === 0 && (
           <p className="text-[13px] text-[#8290a4]">
             No comments yet. Add context or ask a question.

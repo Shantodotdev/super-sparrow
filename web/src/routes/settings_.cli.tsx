@@ -7,6 +7,7 @@ import { ApiError, apiWrite } from "../lib/api";
 import { formatCliCode, isCompleteCliCode, validateCliSearch } from "../lib/cli-code";
 import { formatRelative } from "../lib/format";
 import { cliLoginRequestQuery } from "../queries/cli-login";
+import { Spinner } from "../components/skeleton";
 
 export const Route = createFileRoute("/settings_/cli")({
   staticData: { section: "settings" },
@@ -110,7 +111,7 @@ function CliRequestReview({ code }: { code: string }) {
   const status = decide.data?.status;
   const error = request.error ?? decide.error;
 
-  if (request.isPending) return <p className={cardClass}>Looking up the code…</p>;
+  if (request.isPending) return <Spinner label="Looking up the code" className={cardClass} />;
 
   if (isExpired(error)) {
     return (

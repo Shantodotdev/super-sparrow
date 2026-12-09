@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { issueAttachmentsQuery } from "../queries/attachments";
 import { AttachmentsPanel } from "./attachments-panel";
 import { AttachmentViewer } from "./file-viewer/attachment-viewer";
+import { Spinner } from "./skeleton";
 
 /**
  * The issue's Attachments tab: its files, or the one named in the URL opened in the app to read
@@ -43,11 +44,7 @@ export function AttachmentsTab({
         <ArrowLeft aria-hidden="true" className="size-4" />
         All files
       </button>
-      {attachments.isPending && (
-        <p role="status" className="m-0 text-[13px] text-[#a2aec2]">
-          Loading file…
-        </p>
-      )}
+      {attachments.isPending && <Spinner label="Loading file" />}
       {attachments.error && (
         <p role="alert" className="m-0 text-[13px] text-[#f2a9ae]">
           {attachments.error.message}

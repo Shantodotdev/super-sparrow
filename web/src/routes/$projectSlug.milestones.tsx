@@ -17,6 +17,7 @@ import {
 import { projectsQuery } from "../queries/project";
 import { projectIssuesQuery, projectMilestonesQuery } from "../queries/project-resources";
 import { loadQuery } from "../queries/options";
+import { RowsSkeleton } from "../components/skeleton";
 
 export const Route = createFileRoute("/$projectSlug/milestones")({
   staticData: { section: "milestones" },
@@ -120,11 +121,7 @@ function MilestonesPage() {
             </button>
           </div>
         )}
-        {!milestones.data && !milestones.error && (
-          <p role="status" className="py-12 text-center text-sm text-[#9ba9be]">
-            Loading milestones…
-          </p>
-        )}
+        {!milestones.data && !milestones.error && <RowsSkeleton label="Loading milestones" />}
         {milestones.data && !filtered.length && (
           <div className="grid justify-items-center gap-3 rounded-xl border border-dashed border-[#2b3039] px-6 py-16 text-center">
             <Icon name="target" className="mb-1 size-8 text-[#78869a]" />
