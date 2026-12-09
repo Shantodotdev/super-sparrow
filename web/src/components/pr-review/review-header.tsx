@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import {
+  ArrowRight,
+  Check,
   CircleCheck,
   CircleDashed,
   CircleX,
@@ -8,6 +10,7 @@ import {
   Diff,
   ExternalLink,
   FileText,
+  GitBranch,
   GitMerge,
   Keyboard,
   PanelLeft,
@@ -122,9 +125,7 @@ export function ReviewHeader({
           </span>
         </span>
         <span>{pull.repository}</span>
-        <code className="rounded-lg bg-[#151920] px-2.5 py-1 text-[13px] text-[#e3e9f2]">
-          {pull.head_ref} → {pull.base_ref}
-        </code>
+        <BranchFlow head={pull.head_ref} base={pull.base_ref} />
         <span className="flex items-center gap-2.5 font-medium">
           <span className="font-semibold text-[#2ee68a]">+{formatCount(pull.additions)}</span>
           <span className="font-semibold text-[#ff5c6a]">−{formatCount(pull.deletions)}</span>
@@ -145,6 +146,50 @@ export function ReviewHeader({
       </div>
       {detail && pull.state === "open" && <MergeNote review={review} />}
     </header>
+  );
+}
+
+/**
+ * The branch the pull request comes from and the one it merges into, as two chips with an arrow.
+ * A long name is cut with its full text in the tooltip, and clicking the head branch copies it.
+ */
+function BranchFlow({ head, base }: { head: string; base: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const copy = () => {
+    void navigator.clipboard.writeText(head).then(() => {
+      setCopied(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <span className="inline-flex max-w-full min-w-0 items-center gap-2 font-mono text-[13px]">
+      <button
+        type="button"
+        title={copied ? "Copied" : `${head} (click to copy)`}
+        aria-label={`Copy the branch name ${head}`}
+        className="inline-flex max-w-[320px] min-w-0 items-center gap-1.5 rounded-lg border border-[#2b3550] bg-[#151c2e] px-2.5 py-1 text-[#bcd0ff] hover:border-[#3a4a78] hover:bg-[#1a2338]"
+        onClick={copy}
+      >
+        {copied ? (
+          <Check aria-hidden="true" className="size-4 shrink-0 text-[#2ee68a]" strokeWidth={2.5} />
+        ) : (
+          <GitBranch aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.5} />
+        )}
+        <span className="truncate">{head}</span>
+      </button>
+      <ArrowRight aria-label="into" className="size-4 shrink-0 text-[#6b7686]" strokeWidth={1.5} />
+      <span
+        title={base}
+        className="inline-flex max-w-[200px] min-w-0 items-center rounded-lg border border-[#2a2f39] bg-[#151920] px-2.5 py-1 text-[#e3e9f2]"
+      >
+        <span className="truncate">{base}</span>
+      </span>
+    </span>
   );
 }
 
