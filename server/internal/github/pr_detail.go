@@ -62,6 +62,8 @@ type ReviewThread struct {
 	IsResolved   bool      `json:"is_resolved"`
 	IsOutdated   bool      `json:"is_outdated"`
 	Comments     []Comment `json:"comments"`
+	// DiffHunk is the last few lines of the diff the thread was started on.
+	DiffHunk string `json:"diff_hunk"`
 }
 
 // Comment is one comment of a review thread or of the pull request's conversation.
@@ -540,6 +542,7 @@ type graphQLAuthor struct {
 }
 
 type graphQLComment struct {
+	DiffHunk   string         `json:"diffHunk"`
 	DatabaseID int64          `json:"databaseId"`
 	ID         string         `json:"id"`
 	Author     *graphQLAuthor `json:"author"`
@@ -609,7 +612,7 @@ const (
 	authorFields  = `author { login avatarUrl ... on User { name } }`
 	commentFields = `databaseId id ` + authorFields + ` body createdAt updatedAt url`
 	threadFields  = `id path line startLine originalLine diffSide startDiffSide subjectType isResolved isOutdated
-		comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { ` + commentFields + ` } }`
+		comments(first: 100) { pageInfo { hasNextPage endCursor } nodes { diffHunk ` + commentFields + ` } }`
 	reviewFields = `databaseId ` + authorFields + ` state body submittedAt url`
 
 	detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
@@ -838,7 +841,20 @@ func (s *Service) convertThread(ctx context.Context, repository store.GitHubRepo
 		ID: thread.ID, Path: thread.Path, Line: thread.Line, StartLine: thread.StartLine, Side: side, StartSide: startSide,
 		OriginalLine: thread.OriginalLine, SubjectType: subject, IsResolved: thread.IsResolved, IsOutdated: thread.IsOutdated,
 		Comments: converted,
+		DiffHunk: lastLines(comments[0].DiffHunk, hunkLines),
 	}, nil
+}
+
+// hunkLines is how many diff lines are kept above a thread, as GitHub shows in its conversation.
+const hunkLines = 4
+
+// lastLines returns the last n lines of a diff hunk, without its @@ header.
+func lastLines(hunk string, n int) string {
+	lines := strings.Split(strings.TrimRight(hunk, "\n"), "\n")
+	if len(lines) > 0 && strings.HasPrefix(lines[0], "@@") {
+		lines = lines[1:]
+	}
+	return strings.Join(lines[max(len(lines)-n, 0):], "\n")
 }
 
 // toAuthor converts a GraphQL author, naming a deleted account "ghost" as GitHub does.
