@@ -4,6 +4,8 @@ type FloatingMenuProps = HTMLAttributes<HTMLDivElement> & {
   anchor: RefObject<HTMLElement | null>;
   minWidth: number;
   onDismiss: () => void;
+  /** Plays the exit animation; the caller unmounts the menu once it has finished. */
+  closing?: boolean;
 };
 
 /** Places a menu in the browser's top layer so modal overflow and stacking cannot clip it. */
@@ -11,6 +13,7 @@ export function FloatingMenu({
   anchor,
   minWidth,
   onDismiss,
+  closing = false,
   className = "",
   children,
   ...props
@@ -104,7 +107,8 @@ export function FloatingMenu({
       {...props}
       ref={menu}
       popover="manual"
-      className={`fixed inset-auto m-0 overflow-y-auto ${className}`}
+      data-closing={closing || undefined}
+      className={`fixed inset-auto m-0 overflow-y-auto data-closing:pointer-events-none data-closing:animate-[select-out_110ms_ease-in_forwards] motion-reduce:data-closing:animate-none ${className}`}
     >
       {children}
     </div>

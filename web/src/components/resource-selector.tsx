@@ -114,7 +114,7 @@ export function ResourceSelector({
           onDismiss={() => setOpen(false)}
           minWidth={230}
           aria-label={`Choose ${label.toLowerCase()}`}
-          className="animate-[select-in_120ms_ease-out] rounded-[12px] border border-[#303744] bg-[#171b21] p-1.5 text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006] motion-reduce:animate-none"
+          className="rounded-[12px] border border-[#303744] bg-[#171b21] p-1.5 text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006]"
         >
           {draft ? (
             <div className="p-2">

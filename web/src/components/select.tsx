@@ -1,5 +1,6 @@
 import { Icon, type IconName } from "./icon";
 import { FloatingMenu } from "./floating-menu";
+import { usePresence } from "../hooks/use-presence";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 type SelectOption = {
@@ -34,6 +35,7 @@ export function Select({
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const menu = usePresence(open, 140);
   const [active, setActive] = useState(0);
   const selected = Math.max(
     0,
@@ -162,12 +164,13 @@ export function Select({
           />
         )}
       </button>
-      {open && (
+      {menu.present && (
         <FloatingMenu
           anchor={trigger}
+          closing={menu.closing}
           onDismiss={() => setOpen(false)}
           minWidth={165}
-          className="animate-[select-in_120ms_ease-out] rounded-[12px] border border-[#303744] bg-[#171b21] p-[5px] text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006] motion-reduce:animate-none"
+          className="rounded-[12px] border border-[#303744] bg-[#171b21] p-[5px] text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006]"
           id={`${id}-listbox`}
           role="listbox"
           aria-label={label}

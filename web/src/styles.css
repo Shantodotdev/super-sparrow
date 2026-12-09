@@ -30,6 +30,18 @@
     transform: translateY(0);
   }
 }
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes menu-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(issue-view-content),
   ::view-transition-old(issue-view-content),

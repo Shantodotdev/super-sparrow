@@ -6,6 +6,7 @@ import { FileFinder } from "../components/pr-review/file-finder";
 import { FileTree } from "../components/pr-review/file-tree";
 import { ChecksTab } from "../components/pr-review/checks-tab";
 import { Conversation } from "../components/pr-review/conversation";
+import { usePresence } from "../hooks/use-presence";
 import { IssuePanel } from "../components/pr-review/issue-panel";
 import { MaterialIcon } from "../components/pr-review/material-icon";
 import { TreeResizeHandle } from "../components/pr-review/tree-resize-handle";
@@ -100,6 +101,7 @@ function PullRequestReviewPage() {
   const [issuePanelChoice, setIssuePanelChoice] = useState<boolean | null>(null);
   const [treeChoice, setTreeChoice] = useState<boolean | null>(null);
   const issuePanelOpen = issuePanelChoice ?? docksIssuePanel;
+  const issuePanel = usePresence(issuePanelOpen, 210);
   const treeOpen = treeChoice ?? fitsTree;
 
   const sorted = useMemo(() => sortFilesLikeTree(files.data?.files ?? []), [files.data]);
@@ -394,11 +396,12 @@ function PullRequestReviewPage() {
             )}
           </main>
 
-          {issuePanelOpen && data.pull_request.issue_key && (
+          {issuePanel.present && data.pull_request.issue_key && (
             <IssuePanel
               issueKey={data.pull_request.issue_key}
               projectSlug={project.slug}
               overlay={!docksIssuePanel}
+              closing={issuePanel.closing}
               onClose={() => setIssuePanelChoice(false)}
               onOpenFile={(path) => {
                 if (sorted.some((file) => file.path === path)) select(path);

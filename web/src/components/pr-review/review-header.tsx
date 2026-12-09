@@ -39,6 +39,7 @@ import {
   type ReviewStore,
 } from "../../lib/pr-review-store";
 import { formatBinding, shortcutDefinitions, type ShortcutID } from "../../lib/shortcuts";
+import { usePresence } from "../../hooks/use-presence";
 import { FloatingMenu } from "../floating-menu";
 import { useKeyboardShortcuts } from "../keyboard-shortcuts-provider";
 import { ShortcutHelp } from "../shortcuts";
@@ -392,6 +393,7 @@ function useDismissMenu(
 /** Wrapping, whitespace, and viewed-file display options, kept in one menu to save room. */
 function ViewOptions({ store }: { store: ReviewStore }) {
   const [open, setOpen] = useState(false);
+  const menu = usePresence(open, 140);
   const anchor = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLDivElement>(null);
   useDismissMenu(open, anchor, content, () => setOpen(false));
@@ -425,9 +427,10 @@ function ViewOptions({ store }: { store: ReviewStore }) {
         <span className="max-[1280px]:sr-only">View</span>
         {active > 0 && <span className="text-[13px] text-[#9fb6ff]">{active}</span>}
       </button>
-      {open && (
+      {menu.present && (
         <FloatingMenu
           anchor={anchor}
+          closing={menu.closing}
           minWidth={230}
           onDismiss={() => setOpen(false)}
           className="rounded-lg border border-[#303641] bg-[#12151a] p-1 shadow-[0_12px_40px_#000a]"
@@ -456,6 +459,7 @@ function ViewOptions({ store }: { store: ReviewStore }) {
 /** The checks' overall state with a dropdown listing each run. */
 function ChecksSummary({ review }: { review: PullRequestReview }) {
   const [open, setOpen] = useState(false);
+  const menu = usePresence(open, 140);
   const anchor = useRef<HTMLButtonElement>(null);
   const content = useRef<HTMLUListElement>(null);
   useDismissMenu(open, anchor, content, () => setOpen(false));
@@ -487,9 +491,10 @@ function ChecksSummary({ review }: { review: PullRequestReview }) {
       >
         {icon[summary]} {label}
       </button>
-      {open && (
+      {menu.present && (
         <FloatingMenu
           anchor={anchor}
+          closing={menu.closing}
           minWidth={300}
           onDismiss={() => setOpen(false)}
           className="rounded-lg border border-[#303641] bg-[#12151a] p-1 shadow-[0_12px_40px_#000a]"

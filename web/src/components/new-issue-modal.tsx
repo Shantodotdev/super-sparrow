@@ -347,7 +347,7 @@ export function NewIssueModal({
                     setLabelDraftName(null);
                   }}
                   minWidth={230}
-                  className="w-104 animate-[select-in_120ms_ease-out] rounded-[12px] border border-[#303744] bg-[#171b21] text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006] motion-reduce:animate-none"
+                  className="w-104 rounded-[12px] border border-[#303744] bg-[#171b21] text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006]"
                   aria-label="Choose labels"
                 >
                   {labelDraftName ? (
