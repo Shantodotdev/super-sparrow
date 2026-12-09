@@ -11,7 +11,6 @@ import { IssueBoard } from "../components/issue-board";
 import { IssueList } from "../components/issue-list";
 import { NewIssueModal } from "../components/new-issue-modal";
 import { IssueBoardSkeleton, IssueListSkeleton } from "../components/skeleton";
-import { useElementHeight } from "../hooks/use-element-height";
 import { filterIssues } from "../lib/issue-filter";
 import { issueStatusLabel, issueStatuses } from "../lib/issue-status";
 import type { IssueStatus } from "../lib/types";
@@ -72,8 +71,6 @@ function IssuesPage() {
     setCreating("backlog");
     void navigate({ search: (previous) => ({ ...previous, new: undefined }), replace: true });
   }, [search.new, dataReady, navigate]);
-
-  const { ref: toolbarRef, height: toolbarHeight } = useElementHeight<HTMLDivElement>();
 
   const assignable = actors.filter((actor) => actor.kind !== "system" && !actor.disabled_at);
   const statusOptions = issueStatuses.map((status) => ({
@@ -158,7 +155,7 @@ function IssuesPage() {
 
   return (
     <>
-      <div className="sticky top-0 z-2 bg-[#08090b] max-[700px]:overflow-visible" ref={toolbarRef}>
+      <div className="relative z-2 shrink-0 bg-[#08090b]">
         <div className="px-[26px] pt-[24px] pb-0 max-[700px]:px-[16px] max-[700px]:pt-[16px] max-[700px]:pb-0">
           <div className="mb-0 flex flex-nowrap items-center gap-[12px] pb-[20px] max-[700px]:flex-wrap">
             <Input
@@ -257,7 +254,6 @@ function IssuesPage() {
       ) : (
         <IssueList
           issues={filtered}
-          toolbarHeight={toolbarHeight}
           collapsed={collapsed}
           onToggleGroup={toggleGroup}
           onCreateIssue={setCreating}

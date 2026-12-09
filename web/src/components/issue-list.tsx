@@ -2,7 +2,7 @@ import { useDragAutoscroll } from "../hooks/use-drag-autoscroll";
 import { useIssueDrag } from "../hooks/use-issue-drag";
 import { useProjectSlugs } from "../hooks/use-project";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { slugify } from "../lib/format";
 import {
   issuePriorityColor,
@@ -28,7 +28,6 @@ import { LabelChips } from "./label-chips";
 
 type IssueListProps = {
   issues: Issue[];
-  toolbarHeight: number;
   collapsed: IssueStatus[];
   onToggleGroup: (status: IssueStatus) => void;
   onCreateIssue?: (status: IssueStatus) => void;
@@ -38,7 +37,6 @@ type IssueListProps = {
 /** Lists issues grouped by status. Each group can be collapsed under its sticky heading. */
 export function IssueList({
   issues,
-  toolbarHeight,
   collapsed,
   onToggleGroup,
   onCreateIssue,
@@ -57,7 +55,7 @@ export function IssueList({
   const mover = useMoveIssuesDialog(() => setSelected([]));
   const lastToggled = useRef<string | undefined>(undefined);
 
-  useDragAutoscroll(!!dragged, listRef, toolbarHeight);
+  useDragAutoscroll(!!dragged, listRef, 0);
 
   // Issues that disappear (filtered out, deleted) leave the selection.
   useEffect(() => {
@@ -98,8 +96,7 @@ export function IssueList({
   return (
     <div
       ref={listRef}
-      className="scrollbar-thin [scrollbar-color:#465062_transparent] px-[26px] pt-0 pb-[50px] [view-transition-name:issue-view-content] max-[700px]:px-[16px] max-[700px]:pt-0 max-[700px]:pb-[16px] [&_>_section+section]:mt-[8px]"
-      style={{ "--issues-toolbar-height": `${toolbarHeight}px` } as CSSProperties}
+      className="issue-scroll min-h-0 flex-1 scrollbar-thin [scrollbar-color:#465062_transparent] overflow-y-auto overscroll-none px-[26px] pt-0 pb-[50px] [view-transition-name:issue-view-content] max-[700px]:px-[16px] max-[700px]:pt-0 max-[700px]:pb-[16px] [&_>_section+section]:mt-[8px]"
     >
       {issueStatuses.map((status) => {
         const rows = issues.filter((issue) => issue.status === status);
@@ -118,7 +115,7 @@ export function IssueList({
               }`}
             />
             <div
-              className={`group/heading sticky top-(--issues-toolbar-height,0px) z-1 flex w-full items-center rounded-[8px] ${groupBackground[status]}`}
+              className={`group/heading sticky top-0 z-1 flex w-full items-center rounded-[8px] will-change-transform ${groupBackground[status]}`}
             >
               <button
                 type="button"

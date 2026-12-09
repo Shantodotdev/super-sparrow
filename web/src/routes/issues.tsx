@@ -35,7 +35,6 @@ function MyIssuesPage() {
       )}
       <IssueList
         issues={assigned}
-        toolbarHeight={0}
         collapsed={collapsed}
         onToggleGroup={(group) =>
           setCollapsed((items) =>

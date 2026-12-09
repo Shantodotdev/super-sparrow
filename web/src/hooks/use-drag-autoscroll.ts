@@ -4,9 +4,9 @@ const edgeSize = 90;
 const maxSpeed = 1400;
 const smoothing = 0.18;
 
-/** Finds the nearest ancestor that scrolls vertically, falling back to the page. */
+/** Finds the nearest element, itself included, that scrolls vertically, falling back to the page. */
 function scrollParent(start: HTMLElement): HTMLElement {
-  for (let node = start.parentElement; node; node = node.parentElement) {
+  for (let node: HTMLElement | null = start; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
     if ((overflowY === "auto" || overflowY === "scroll") && node.scrollHeight > node.clientHeight) {
       return node;

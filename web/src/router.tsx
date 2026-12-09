@@ -55,8 +55,8 @@ export function getRouter() {
     defaultPendingMinMs: 0,
     // Loaders always run on preload; TanStack Query decides whether cached data is fresh enough.
     defaultPreloadStaleTime: 0,
-    // The app frame's main element scrolls instead of the window; reset it on navigation too.
-    scrollToTopSelectors: ["window", "#app-main"],
+    // The app frame's main element and the issue list scroll instead of the window; reset them too.
+    scrollToTopSelectors: ["window", "#app-main", ".issue-scroll"],
   });
 }
 

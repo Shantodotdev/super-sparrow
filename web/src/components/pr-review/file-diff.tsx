@@ -289,7 +289,9 @@ function LoadedDiff({
     getScrollElement: () => scroller.current,
     estimateSize: (index) => rowHeights[rows[index]!.type],
     getItemKey: (index) => rows[index]!.key,
-    overscan: 30,
+    // Draw well past the visible rows: the desktop webview scrolls before React renders the new
+    // rows, and a short overscan showed blank bands while flicking through a long file.
+    overscan: 80,
   });
 
   const focus = (index: number | null) => {
@@ -521,7 +523,11 @@ function LoadedDiff({
               <div
                 key={item.key}
                 data-index={item.index}
-                ref={virtualizer.measureElement}
+                ref={
+                  rows[item.index]!.type === "line" && !wrapLines
+                    ? undefined
+                    : virtualizer.measureElement
+                }
                 className="absolute top-0 left-0 w-full"
                 style={{ transform: `translateY(${item.start}px)` }}
               >
