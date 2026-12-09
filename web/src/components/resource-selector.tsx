@@ -114,7 +114,7 @@ export function ResourceSelector({
           onDismiss={() => setOpen(false)}
           minWidth={230}
           aria-label={`Choose ${label.toLowerCase()}`}
-          className="rounded-[12px] border border-[#303744] bg-[#171b21] p-1.5 text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006]"
+          className="flex flex-col overflow-hidden! rounded-[12px] border border-[#303744] bg-[#171b21] p-1.5 text-[#d7dfeb] shadow-[0_12px_28px_#0009,0_2px_8px_#0006]"
         >
           {draft ? (
             <div className="p-2">
@@ -156,7 +156,7 @@ export function ResourceSelector({
                 aria-label={`Search or create ${label.toLowerCase()}`}
                 placeholder={`Search ${label.toLowerCase()}…`}
                 maxLength={colors ? 50 : 100}
-                className="h-9 border-0 bg-transparent px-2 text-sm"
+                className="h-9 shrink-0 border-0 bg-transparent px-2 text-sm"
                 value={search}
                 disabled={change.isPending}
                 onChange={(event) => {
@@ -176,7 +176,7 @@ export function ResourceSelector({
                   }
                 }}
               />
-              <div className="mt-1 max-h-[240px] overflow-y-auto">
+              <div className="mt-1 max-h-[240px] min-h-0 flex-1 overflow-y-auto">
                 {!multiple && (
                   <button
                     type="button"
