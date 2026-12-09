@@ -7,6 +7,7 @@ import {
   expandGap,
   openComposer,
   setFullFile,
+  setTreeWidth,
   setDiffMode,
   setDraft,
   setFocusedRow,
@@ -112,5 +113,19 @@ describe("review store", () => {
     expect(store.getState().fullFile).toBe(false);
     setFullFile(store, true);
     expect(store.getState().fullFile).toBe(true);
+  });
+
+  test("remembers the tree width and goes back to the default", () => {
+    globals.localStorage = memoryStorage();
+    const store = createReviewStore("p1");
+    expect(store.getState().treeWidth).toBeNull();
+
+    setTreeWidth(store, 400, false);
+    expect(createReviewStore("p1").getState().treeWidth).toBeNull();
+    setTreeWidth(store, 420);
+    expect(createReviewStore("p1").getState().treeWidth).toBe(420);
+
+    setTreeWidth(store, null);
+    expect(createReviewStore("p1").getState().treeWidth).toBeNull();
   });
 });

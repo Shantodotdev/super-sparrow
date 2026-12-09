@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { FileDiff } from "../components/pr-review/file-diff";
@@ -7,6 +7,7 @@ import { FileTree } from "../components/pr-review/file-tree";
 import { Conversation } from "../components/pr-review/conversation";
 import { IssuePanel } from "../components/pr-review/issue-panel";
 import { MaterialIcon } from "../components/pr-review/material-icon";
+import { TreeResizeHandle } from "../components/pr-review/tree-resize-handle";
 import { ViewedMark } from "../components/pr-review/viewed-mark";
 import { ReviewHeader, ReviewToolbar } from "../components/pr-review/review-header";
 import { useGitHubWrites, useWriteAccess } from "../components/pr-review/use-github-writes";
@@ -73,6 +74,8 @@ function PullRequestReviewPage() {
 
   const store = useMemo(() => createReviewStore(String(pullID)), [pullID]);
   const hideViewed = useReviewStore(store, (state) => state.hideViewed);
+  const treeWidth = useReviewStore(store, (state) => state.treeWidth);
+  const treeRef = useRef<HTMLElement>(null);
   const access = useWriteAccess();
   const writes = useGitHubWrites(project.key, pullID, pull?.repository ?? "", pull?.number ?? 0);
   const setViewed = useSetFilesViewed(project.key, pullID);
@@ -262,9 +265,12 @@ function PullRequestReviewPage() {
       ) : (
         <div className="relative flex min-h-0 flex-1">
           <aside
+            ref={treeRef}
             hidden={!treeOpen}
-            className="flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
+            style={treeWidth ? { width: treeWidth } : undefined}
+            className="relative flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
           >
+            {treeOpen && <TreeResizeHandle tree={treeRef} store={store} />}
             {files.isPending && <FileTreeSkeleton />}
             {files.error && (
               <p role="alert" className="m-3 text-[14px] text-[#f2a9ae]">

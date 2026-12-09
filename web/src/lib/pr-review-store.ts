@@ -31,6 +31,8 @@ export type ReviewState = {
   drafts: Record<string, string>;
   expandedGaps: Record<string, Record<number, ExpandedGap>>;
   fullFile: boolean;
+  /** The file tree's width in pixels, or null for the width that fits the window. */
+  treeWidth: number | null;
 };
 
 export type ReviewStore = {
@@ -43,6 +45,7 @@ export type ReviewStore = {
 const DIFF_MODE_KEY = "sparrow.pr.diffMode";
 const WRAP_LINES_KEY = "sparrow.pr.wrapLines";
 const FULL_FILE_KEY = "sparrow.pr.fullFile";
+const TREE_WIDTH_KEY = "sparrow.pr.treeWidth";
 const HIDE_WHITESPACE_KEY = "sparrow.pr.hideWhitespace";
 const HIDE_VIEWED_KEY = "sparrow.pr.hideViewed";
 
@@ -107,6 +110,11 @@ function readDrafts(pullId: string): Record<string, string> {
   }
 }
 
+function readTreeWidth(): number | null {
+  const width = Number(readItem("localStorage", TREE_WIDTH_KEY));
+  return Number.isFinite(width) && width > 0 ? width : null;
+}
+
 /** Creates the interaction store for one pull request; preferences come from localStorage and drafts from sessionStorage. */
 export function createReviewStore(pullId: string): ReviewStore {
   const listeners = new Set<() => void>();
@@ -121,6 +129,7 @@ export function createReviewStore(pullId: string): ReviewStore {
     drafts: readDrafts(pullId),
     expandedGaps: {},
     fullFile: readItem("localStorage", FULL_FILE_KEY) === "true",
+    treeWidth: readTreeWidth(),
   };
 
   return {
@@ -182,6 +191,13 @@ export function toggleHideWhitespace(store: ReviewStore): void {
 
   writeItem("localStorage", HIDE_WHITESPACE_KEY, String(next));
   store.setState((state) => ({ ...state, hideWhitespace: next }));
+}
+
+/** Sets the tree's width, or null to go back to the default; `persist` false is for drags in progress. */
+export function setTreeWidth(store: ReviewStore, treeWidth: number | null, persist = true): void {
+  if (persist)
+    writeItem("localStorage", TREE_WIDTH_KEY, treeWidth === null ? null : String(treeWidth));
+  store.setState((state) => (state.treeWidth === treeWidth ? state : { ...state, treeWidth }));
 }
 
 export function toggleHideViewed(store: ReviewStore): void {
