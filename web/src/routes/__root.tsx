@@ -14,7 +14,7 @@ import { AppShell } from "../components/app-shell";
 import { AppShellSkeleton } from "../components/skeleton";
 import { ToastProvider } from "../components/toast";
 import { clearQueryCache } from "../queries/persistence";
-import { desktopInvoke } from "../lib/desktop";
+import { desktopInvoke, isDesktop } from "../lib/desktop";
 import interFont from "../assets/inter-variable.ttf?url";
 import { retireServiceWorker } from "../lib/retire-service-worker";
 import { guardStrayFileDrops } from "../lib/attachments";
@@ -103,11 +103,31 @@ function RootDocument({ children }: { children: React.ReactNode }) {
   );
 }
 
+/**
+ * Reloads the page on Ctrl+R, Ctrl+Shift+R, or F5 in the desktop app, whose webview has no
+ * browser shortcuts of its own. A browser already reloads on them. Returns the cleanup.
+ */
+function reloadOnShortcut(target: Window): () => void {
+  if (!isDesktop()) return () => undefined;
+
+  const reload = (event: KeyboardEvent) => {
+    const ctrlR = (event.ctrlKey || event.metaKey) && !event.altKey && event.code === "KeyR";
+    const f5 = event.key === "F5" && !event.ctrlKey && !event.metaKey && !event.altKey;
+    if (!ctrlR && !f5) return;
+    event.preventDefault();
+    event.stopPropagation();
+    target.location.reload();
+  };
+  target.addEventListener("keydown", reload, true);
+  return () => target.removeEventListener("keydown", reload, true);
+}
+
 function RootLayout() {
   const { queryClient } = Route.useRouteContext();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   useEffect(() => guardStrayFileDrops(window), []);
+  useEffect(() => reloadOnShortcut(window), []);
   useEffect(() => {
     if ("serviceWorker" in navigator)
       void retireServiceWorker(navigator.serviceWorker, window.location.origin).catch(

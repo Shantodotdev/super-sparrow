@@ -1,3 +1,4 @@
+import { useRouterState } from "@tanstack/react-router";
 import { LoaderCircle } from "lucide-react";
 
 /** A pulsing dark placeholder block used inside loading skeletons. */
@@ -12,42 +13,64 @@ function Bone({ className }: { className: string }) {
 
 /** Full-frame dark skeleton shown while initial authentication or project metadata loads. */
 export function AppShellSkeleton() {
+  const pullRequestView = usePullRequestSkeletonView();
+
   return (
     <div
       className="flex h-dvh overflow-hidden bg-[#08090b]"
       role="status"
       aria-label="Loading Super Sparrow"
     >
-      <aside className="flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 max-[700px]:w-[66px] max-[700px]:basis-[66px] max-[700px]:px-[8px]">
+      <aside className="flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 rail:w-[66px] rail:basis-[66px] rail:px-[8px]">
         <div className="flex items-center justify-center">
-          <Bone className="size-16 rounded-2xl max-[700px]:size-10" />
+          <Bone className="size-16 rounded-2xl rail:size-10" />
         </div>
         <div className="mt-[32px] grid gap-2 px-2">
           <Bone className="h-8 w-full rounded-[6px]" />
           <Bone className="h-8 w-4/5 rounded-[6px]" />
         </div>
         <div className="mt-7 grid gap-2 px-2">
-          <Bone className="h-4 w-20 max-[700px]:hidden" />
+          <Bone className="h-4 w-20 rail:hidden" />
           <Bone className="h-8 w-full rounded-[6px]" />
-          <Bone className="ml-4 h-7 w-4/5 rounded-[6px] max-[700px]:hidden" />
-          <Bone className="ml-4 h-7 w-3/4 rounded-[6px] max-[700px]:hidden" />
-          <Bone className="ml-4 h-7 w-2/3 rounded-[6px] max-[700px]:hidden" />
+          <Bone className="ml-4 h-7 w-4/5 rounded-[6px] rail:hidden" />
+          <Bone className="ml-4 h-7 w-3/4 rounded-[6px] rail:hidden" />
+          <Bone className="ml-4 h-7 w-2/3 rounded-[6px] rail:hidden" />
         </div>
         <div className="mt-auto px-2">
           <Bone className="h-8 w-full rounded-[6px]" />
         </div>
       </aside>
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-none pt-6">
-        <div className="mb-5 flex items-center gap-3 px-[26px] max-[700px]:px-4">
-          <Bone className="h-10 w-[260px] rounded-full" />
-          <Bone className="h-9 w-24 rounded-full" />
-          <Bone className="h-9 w-24 rounded-full max-[700px]:hidden" />
-          <Bone className="ml-auto h-9 w-28 rounded-full" />
-        </div>
-        <IssueListSkeleton />
-      </main>
+      {pullRequestView ? (
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <PullRequestSkeleton conversation={pullRequestView === "conversation"} />
+        </main>
+      ) : (
+        <main className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-none pt-6">
+          <div className="mb-5 flex items-center gap-3 px-[26px] max-[700px]:px-4">
+            <Bone className="h-10 w-[260px] rounded-full" />
+            <Bone className="h-9 w-24 rounded-full" />
+            <Bone className="h-9 w-24 rounded-full max-[700px]:hidden" />
+            <Bone className="ml-auto h-9 w-28 rounded-full" />
+          </div>
+          <IssueListSkeleton />
+        </main>
+      )}
     </div>
   );
+}
+
+/**
+ * The pull request view being loaded, or null on other pages. Loading skeletons use it to show
+ * the pull request's own placeholder at every stage, so the page does not swap one loader for another.
+ */
+function usePullRequestSkeletonView(): "files" | "conversation" | null {
+  return useRouterState({
+    select: (state) => {
+      if (!/^\/[^/]+\/pulls\/\d+\/?$/.test(state.location.pathname)) return null;
+      const view = (state.location.search as { view?: unknown }).view;
+      return view === "conversation" ? "conversation" : "files";
+    },
+  });
 }
 
 /** Grouped issue list placeholders matching the active status sections. */
@@ -176,6 +199,10 @@ export function IssueDetailSkeleton() {
 
 /** Generic content skeleton for route transitions without a specialized placeholder. */
 export function PageContentSkeleton() {
+  const pullRequestView = usePullRequestSkeletonView();
+  if (pullRequestView)
+    return <PullRequestSkeleton conversation={pullRequestView === "conversation"} />;
+
   return (
     <div
       className="grid gap-6 px-[32px] py-8 max-[700px]:px-4"

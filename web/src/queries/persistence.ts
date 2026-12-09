@@ -60,9 +60,19 @@ function evictOldestResource({
   };
 }
 
-/** Restores a recent display cache synchronously; the cached profile never authorizes API requests. */
+/** Whether the person reloaded the page, as opposed to opening it or being sent to it. */
+function isReload(): boolean {
+  const [navigation] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  return navigation?.type === "reload";
+}
+
+/**
+ * Restores a recent display cache synchronously; the cached profile never authorizes API requests.
+ * A reload skips it: the person asked for the page again, so it loads fresh from the server.
+ */
 export function restoreQueryCache(client: QueryClient): void {
   if (typeof window === "undefined") return;
+  if (isReload()) return;
 
   try {
     window.sessionStorage.removeItem(legacyPreviewKey);
