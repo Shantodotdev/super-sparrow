@@ -31,7 +31,7 @@ export type ReviewState = {
   drafts: Record<string, string>;
   expandedGaps: Record<string, Record<number, ExpandedGap>>;
   fullFile: boolean;
-  /** The file tree's width in pixels, or null for the width that fits the window. */
+  /** The file tree's width in pixels, or null for the width that fits the file names. */
   treeWidth: number | null;
 };
 

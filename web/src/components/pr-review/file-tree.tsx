@@ -7,6 +7,7 @@ import {
   type FileTreeNode,
   type ViewedStatus,
 } from "../../lib/pr-file-utils";
+import { fitTreeWidth, treeRows } from "../../lib/tree-width";
 import { MaterialIcon } from "./material-icon";
 import { ViewedMark } from "./viewed-mark";
 
@@ -29,6 +30,8 @@ type Props = {
   onSelect: (path: string) => void;
   onToggleViewed: (files: PullRequestFile[], viewed: boolean) => void;
   canMarkViewed: boolean;
+  /** Called with the width that fits the longest file name, when the window or the files change. */
+  onFitWidth?: (width: number) => void;
 };
 
 /**
@@ -45,6 +48,7 @@ export function FileTree({
   onSelect,
   onToggleViewed,
   canMarkViewed,
+  onFitWidth,
 }: Props) {
   const [filter, setFilter] = useState("");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -63,6 +67,40 @@ export function FileTree({
     );
   }, [files, filter, hideViewed, viewedByPath, selectedPath]);
   const tree = useMemo(() => buildFileTree(visible), [visible]);
+
+  // The width that shows the longest name is worked out from the whole tree with its folders
+  // open, so filtering and folding do not move it.
+  const nav = useRef<HTMLElement>(null);
+  const fullTree = useMemo(() => buildFileTree(files), [files]);
+  useEffect(() => {
+    if (!onFitWidth) return;
+    let cancelled = false;
+    const fit = () => {
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context || !nav.current) return;
+      context.font = `14px ${getComputedStyle(nav.current).fontFamily}`;
+      const rows = treeRows(
+        fullTree,
+        (path) => (threadCounts.get(path) ? 1 : 0) + (findingCounts.get(path) ? 1 : 0),
+      );
+      onFitWidth(
+        fitTreeWidth(rows, (text) => context.measureText(text).width, {
+          min: 260,
+          max: Math.min(560, Math.floor(window.innerWidth * 0.45)),
+        }),
+      );
+    };
+
+    fit();
+    window.addEventListener("resize", fit);
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) fit();
+    });
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", fit);
+    };
+  }, [fullTree, threadCounts, findingCounts, onFitWidth]);
 
   // Keeps the open file in view when shortcuts move through the tree.
   const list = useRef<HTMLUListElement>(null);
@@ -191,7 +229,7 @@ export function FileTree({
   };
 
   return (
-    <nav aria-label="Changed files" className="flex min-h-0 flex-col">
+    <nav ref={nav} aria-label="Changed files" className="flex min-h-0 flex-col">
       <div className="border-b border-[#1d2128] p-2">
         <input
           type="search"

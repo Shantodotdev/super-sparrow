@@ -14,7 +14,7 @@ function clampWidth(width: number): number {
 
 /**
  * The file tree's right edge as a drag handle. Dragging or the arrow keys set the tree's width,
- * which is remembered; a double click goes back to the width that fits the window.
+ * which is remembered; a double click goes back to the width that fits the file names.
  */
 export function TreeResizeHandle({
   tree,
@@ -65,7 +65,7 @@ export function TreeResizeHandle({
       aria-valuemax={MAX_WIDTH}
       aria-valuenow={Math.round(store.getState().treeWidth ?? currentWidth())}
       tabIndex={0}
-      title="Drag to resize. Double-click to reset."
+      title="Drag to resize. Double-click to fit the file names."
       className="group absolute inset-y-0 right-0 z-20 w-[9px] translate-x-1/2 cursor-col-resize touch-none outline-none"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}

@@ -76,6 +76,7 @@ function PullRequestReviewPage() {
   const hideViewed = useReviewStore(store, (state) => state.hideViewed);
   const treeWidth = useReviewStore(store, (state) => state.treeWidth);
   const treeRef = useRef<HTMLElement>(null);
+  const [fitWidth, setFitWidth] = useState<number | null>(null);
   const access = useWriteAccess();
   const writes = useGitHubWrites(project.key, pullID, pull?.repository ?? "", pull?.number ?? 0);
   const setViewed = useSetFilesViewed(project.key, pullID);
@@ -267,7 +268,9 @@ function PullRequestReviewPage() {
           <aside
             ref={treeRef}
             hidden={!treeOpen}
-            style={treeWidth ? { width: treeWidth } : undefined}
+            style={
+              treeWidth || fitWidth ? { width: treeWidth ?? fitWidth ?? undefined } : undefined
+            }
             className="relative flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
           >
             {treeOpen && <TreeResizeHandle tree={treeRef} store={store} />}
@@ -293,6 +296,7 @@ function PullRequestReviewPage() {
                 onSelect={select}
                 onToggleViewed={markViewed}
                 canMarkViewed={canMarkViewed}
+                onFitWidth={setFitWidth}
               />
             )}
           </aside>
