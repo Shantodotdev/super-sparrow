@@ -37,11 +37,11 @@ export function Sidebar() {
             label="Activity"
             active={section === "activity" && !projectSlug}
           />
-          <div className="mx-[15px] mt-[25px] mb-[12px] flex items-center justify-between text-[13px] text-[#9ba9be]">
+          <div className="mx-[15px] mt-[25px] mb-[12px] flex items-center justify-between text-[13px] text-[#9ba9be] rail:justify-center">
             <span className="rail:hidden">Projects</span>
             <button
               aria-label="Add project"
-              className="border-0 bg-transparent p-1"
+              className="grid place-items-center border-0 bg-transparent p-1 rail:mx-auto"
               onClick={() => setCreating(true)}
             >
               <Icon name="plus" />
@@ -52,7 +52,7 @@ export function Sidebar() {
             return (
               <section key={project.id} aria-label={`${project.name} project`}>
                 <button
-                  className="flex h-[34px] w-full items-center gap-[12px] rounded-[6px] border-0 bg-transparent px-[15px] text-left transition-colors duration-160 hover:bg-[#20252d] rail:p-[10px] rail:text-[0px]"
+                  className="flex h-[34px] w-full items-center gap-[12px] rounded-[6px] border-0 bg-transparent px-[15px] text-left transition-colors duration-160 hover:bg-[#20252d] rail:justify-center rail:gap-0 rail:p-0 rail:text-[0px]"
                   aria-expanded={expanded}
                   aria-controls={`project-nav-${project.id}`}
                   onClick={() =>
