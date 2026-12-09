@@ -65,7 +65,7 @@ export function FileTree({
     node.file ? [node.file] : node.children.flatMap(filesUnder);
 
   const renderNode = (node: FileTreeNode, depth: number): React.ReactNode => {
-    const indent = { paddingLeft: 8 + depth * 14 };
+    const indent = { paddingLeft: 10 + depth * 16 };
     if (!node.file) {
       const isCollapsed = collapsed.has(node.path);
       const inside = filesUnder(node);
@@ -73,7 +73,7 @@ export function FileTree({
       return (
         <li key={`d:${node.path}`}>
           <div
-            className="group flex h-7 items-center gap-1.5 pr-2 text-[12.5px] text-[#9ba9bc] hover:bg-[#14181e]"
+            className="group flex h-8 items-center gap-1.5 pr-2 text-[14px] text-[#9ba9bc] hover:bg-[#14181e]"
             style={indent}
           >
             <button
@@ -90,11 +90,11 @@ export function FileTree({
               }
             >
               {isCollapsed ? (
-                <ChevronRight aria-hidden="true" className="size-3.5 shrink-0" />
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0" />
               ) : (
-                <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
               )}
-              <Folder aria-hidden="true" className="size-3.5 shrink-0 text-[#6f7c8f]" />
+              <Folder aria-hidden="true" className="size-4 shrink-0 text-[#6f7c8f]" />
               <span className="truncate">{node.name}</span>
             </button>
             {canMarkViewed && (
@@ -104,7 +104,7 @@ export function FileTree({
                 title="Mark folder viewed"
                 checked={allViewed}
                 onChange={() => onToggleViewed(inside, !allViewed)}
-                className="size-3.5 cursor-pointer accent-[#426fff] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+                className="size-4 cursor-pointer accent-[#426fff] opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
               />
             )}
           </div>
@@ -126,7 +126,7 @@ export function FileTree({
     return (
       <li key={`f:${file.path}`}>
         <div
-          className={`group flex h-7 items-center gap-1.5 pr-2 text-[12.5px] ${selected ? "bg-[#1a2133] text-white" : "text-[#c5cfdd] hover:bg-[#14181e]"} ${status === "viewed" && !selected ? "opacity-60" : ""}`}
+          className={`group flex h-8 items-center gap-1.5 pr-2 text-[14px] ${selected ? "bg-[#1a2133] text-white" : "text-[#c5cfdd] hover:bg-[#14181e]"} ${status === "viewed" && !selected ? "opacity-60" : ""}`}
           style={indent}
         >
           <button
@@ -136,7 +136,7 @@ export function FileTree({
             className="flex min-w-0 flex-1 items-center gap-1.5 border-0 bg-transparent p-0 pl-[18px] text-left text-inherit"
             onClick={() => onSelect(file.path)}
           >
-            <FileTypeIcon filename={file.path} contentType="" className="size-3.5 shrink-0" />
+            <FileTypeIcon filename={file.path} contentType="" className="size-4 shrink-0" />
             <span className="truncate">{node.name}</span>
             {status === "changed" && (
               <span
@@ -147,7 +147,7 @@ export function FileTree({
           </button>
           {findings > 0 && (
             <span
-              className="text-[11px] text-[#a594ff]"
+              className="text-[13px] text-[#a594ff]"
               title={`${findings} finding${findings === 1 ? "" : "s"}`}
             >
               ◆{findings}
@@ -155,15 +155,15 @@ export function FileTree({
           )}
           {threads > 0 && (
             <span
-              className="inline-flex items-center gap-0.5 text-[11px] text-[#8a96a8]"
+              className="inline-flex items-center gap-0.5 text-[13px] text-[#8a96a8]"
               title={`${threads} thread${threads === 1 ? "" : "s"}`}
             >
-              <MessageSquare aria-hidden="true" className="size-3" />
+              <MessageSquare aria-hidden="true" className="size-3.5" />
               {threads}
             </span>
           )}
           {letter && (
-            <span className={`w-3 text-center text-[11px] font-semibold ${letter.className}`}>
+            <span className={`w-3.5 text-center text-[13px] font-semibold ${letter.className}`}>
               {letter.letter}
             </span>
           )}
@@ -174,7 +174,7 @@ export function FileTree({
               title={status === "changed" ? "Changed since viewed" : "Viewed"}
               checked={status === "viewed"}
               onChange={() => onToggleViewed([file], status !== "viewed")}
-              className="size-3.5 cursor-pointer accent-[#426fff]"
+              className="size-4 cursor-pointer accent-[#426fff]"
             />
           )}
         </div>
@@ -191,9 +191,9 @@ export function FileTree({
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Filter files"
           aria-label="Filter files"
-          className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-2.5 py-1.5 text-[12.5px] text-[#e3e9f2] outline-none placeholder:text-[#6f7c8f] focus:border-[#3a4a78]"
+          className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-2.5 py-1.5 text-[14px] text-[#e3e9f2] outline-none placeholder:text-[#6f7c8f] focus:border-[#3a4a78]"
         />
-        <div className="mt-2 flex items-center gap-2 text-[11.5px] text-[#8a96a8]">
+        <div className="mt-2 flex items-center gap-2 text-[13px] text-[#8a96a8]">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1b2027]">
             <div
               className="h-full bg-[#426fff]"
@@ -208,7 +208,7 @@ export function FileTree({
       <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0 py-1">
         {tree.map((node) => renderNode(node, 0))}
         {visible.length === 0 && (
-          <li className="px-3 py-2 text-[12.5px] text-[#8a96a8]">No files match.</li>
+          <li className="px-3 py-2 text-[14px] text-[#8a96a8]">No files match.</li>
         )}
       </ul>
     </nav>

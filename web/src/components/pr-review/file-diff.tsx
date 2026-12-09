@@ -46,16 +46,16 @@ import { Thread } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
 const EXPAND_STEP = 20;
-const MIN_SPLIT_WIDTH = 720;
+const MIN_SPLIT_WIDTH = 780;
 
 const rowHeights: Record<DiffRow["type"], number> = {
-  hunk: 30,
-  gap: 30,
-  line: 20,
-  split: 20,
-  threads: 140,
-  findings: 110,
-  composer: 170,
+  hunk: 34,
+  gap: 34,
+  line: 22,
+  split: 22,
+  threads: 160,
+  findings: 125,
+  composer: 185,
 };
 
 type Props = {
@@ -115,7 +115,7 @@ export function FileDiff(props: Props) {
 
 function Notice({ children }: { children: React.ReactNode }) {
   return (
-    <div className="m-4 flex flex-wrap items-center gap-3 rounded-lg border border-[#262b34] bg-[#101317] px-4 py-3 text-[13px] text-[#a2aec2]">
+    <div className="m-4 flex flex-wrap items-center gap-3 rounded-lg border border-[#262b34] bg-[#101317] px-4 py-3 text-[14px] text-[#a2aec2]">
       {children}
     </div>
   );
@@ -356,7 +356,7 @@ function LoadedDiff({
     switch (row.type) {
       case "hunk":
         return (
-          <div className="flex h-[30px] items-center bg-[#111a2b] px-3 font-mono text-[12px] text-[#7f9bd6]">
+          <div className="flex h-[34px] items-center bg-[#111a2b] px-3 font-mono text-[13px] text-[#7f9bd6]">
             {row.header}
           </div>
         );
@@ -472,7 +472,7 @@ function LoadedDiff({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       {changedSinceViewed && (
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#3a3018] bg-[#1d190e] px-4 py-2 text-[12.5px] text-[#f2c464]">
+        <div className="flex flex-wrap items-center gap-3 border-b border-[#3a3018] bg-[#1d190e] px-4 py-2 text-[13.5px] text-[#f2c464]">
           <span className="mr-auto">This file changed since you marked it viewed.</span>
           <button
             type="button"
@@ -486,7 +486,7 @@ function LoadedDiff({
         </div>
       )}
       {file.patch_missing && !showingSinceViewed && (
-        <div className="border-b border-[#20242b] bg-[#101317] px-4 py-1.5 text-[12px] text-[#8a96a8]">
+        <div className="border-b border-[#20242b] bg-[#101317] px-4 py-1.5 text-[13px] text-[#8a96a8]">
           GitHub sent no diff for this file because it is large, so it was rebuilt from both
           versions.
         </div>
@@ -497,9 +497,9 @@ function LoadedDiff({
         aria-label={`Diff of ${file.path}`}
         className="pr-diff min-h-0 flex-1 overflow-auto overscroll-contain bg-[#0b0d10]"
       >
-        {diff.isPending && <p className="m-4 text-[13px] text-[#8a96a8]">Loading diff…</p>}
+        {diff.isPending && <p className="m-4 text-[14px] text-[#8a96a8]">Loading diff…</p>}
         {diff.error && (
-          <p role="alert" className="m-4 text-[13px] text-[#f2a9ae]">
+          <p role="alert" className="m-4 text-[14px] text-[#f2a9ae]">
             {diff.error.message}
           </p>
         )}
@@ -562,7 +562,7 @@ function GapRow({
   onExpandAll: () => void;
 }) {
   return (
-    <div className="flex h-[30px] items-center gap-2 bg-[#0f1216] px-3 text-[12px] text-[#7d8899]">
+    <div className="flex h-[34px] items-center gap-2 bg-[#0f1216] px-3 text-[13px] text-[#7d8899]">
       {canExpand ? (
         <>
           <button
@@ -572,7 +572,7 @@ function GapRow({
             className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#d7dfeb]"
             onClick={() => onExpand("bottom")}
           >
-            <ChevronsUpDown aria-hidden="true" className="size-3.5" />
+            <ChevronsUpDown aria-hidden="true" className="size-4" />
           </button>
           <button
             type="button"
@@ -581,7 +581,7 @@ function GapRow({
             className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#d7dfeb]"
             onClick={() => onExpand("top")}
           >
-            <ChevronsDownUp aria-hidden="true" className="size-3.5" />
+            <ChevronsDownUp aria-hidden="true" className="size-4" />
           </button>
         </>
       ) : null}
@@ -591,7 +591,7 @@ function GapRow({
       {canExpand && (hidden === null || hidden > EXPAND_STEP) ? (
         <button
           type="button"
-          className="rounded border-0 bg-transparent px-1.5 py-0.5 text-[12px] text-[#8fb0e8] hover:bg-[#1b2027] hover:text-[#c9dafb]"
+          className="rounded border-0 bg-transparent px-1.5 py-0.5 text-[13px] text-[#8fb0e8] hover:bg-[#1b2027] hover:text-[#c9dafb]"
           onClick={onExpandAll}
         >
           Show all
@@ -647,12 +647,12 @@ function LineNumber({
       disabled={!commentable || value === null}
       onClick={onComment}
       title={commentable ? "Comment on this line (Shift+click to extend)" : undefined}
-      className={`relative w-[52px] shrink-0 border-0 px-2 text-right font-mono text-[11.5px] text-[#5d6878] select-none enabled:cursor-pointer enabled:hover:text-[#d7dfeb] ${gutterBackgrounds[kind]}`}
+      className={`relative w-[60px] shrink-0 border-0 px-2 text-right font-mono text-[12.5px] text-[#5d6878] select-none enabled:cursor-pointer enabled:hover:text-[#d7dfeb] ${gutterBackgrounds[kind]}`}
     >
       {commentable && value !== null && (
         <MessageSquarePlus
           aria-hidden="true"
-          className="absolute top-[3px] left-1 hidden size-3.5 text-[#719bff] group-hover:block"
+          className="absolute top-[3px] left-1 hidden size-4 text-[#719bff] group-hover:block"
         />
       )}
       {value ?? ""}
@@ -680,7 +680,7 @@ function UnifiedLine({
       role="row"
       aria-selected={focused}
       onMouseDown={onFocus}
-      className={`group flex min-h-5 font-mono text-[12.5px] leading-5 ${lineBackgrounds[line.kind]} ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""} ${line.inHunk ? "" : "opacity-80"}`}
+      className={`group flex min-h-[22px] font-mono text-[13.5px] leading-[22px] ${lineBackgrounds[line.kind]} ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""} ${line.inHunk ? "" : "opacity-80"}`}
     >
       <LineNumber
         value={line.oldLine}
@@ -743,7 +743,7 @@ function SplitLine({
     <div
       role="row"
       aria-selected={focused}
-      className={`flex min-h-5 font-mono text-[12.5px] leading-5 ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""}`}
+      className={`flex min-h-[22px] font-mono text-[13.5px] leading-[22px] ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""}`}
     >
       {half(left, "LEFT")}
       <div className="w-px shrink-0 bg-[#20242b]" />
@@ -825,7 +825,7 @@ function ComposerRow({
 
   return (
     <div className="py-1.5">
-      <p className="m-0 mb-1.5 text-[12px] font-[550] text-[#9ba9bc]">{lineLabel}</p>
+      <p className="m-0 mb-1.5 text-[13px] font-[550] text-[#9ba9bc]">{lineLabel}</p>
       <CommentBox
         value={text}
         onChange={(value) => setDraft(store, key, value)}

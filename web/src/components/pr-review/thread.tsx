@@ -41,7 +41,7 @@ export function Thread({
       aria-label={`Thread by ${first?.author_login ?? "unknown"}`}
       className="my-1.5 overflow-hidden rounded-lg border border-[#262b34] bg-[#101317] font-sans"
     >
-      <header className="flex flex-wrap items-center gap-2 border-b border-[#1d2128] px-3 py-1.5 text-[12px] text-[#9ba9bc]">
+      <header className="flex flex-wrap items-center gap-2 border-b border-[#1d2128] px-3 py-1.5 text-[13.5px] text-[#9ba9bc]">
         <button
           type="button"
           className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[#c5cfdd] hover:text-white"
@@ -49,22 +49,22 @@ export function Thread({
           onClick={() => setOpen((value) => !value)}
         >
           {open ? (
-            <ChevronDown aria-hidden="true" className="size-3.5" />
+            <ChevronDown aria-hidden="true" className="size-4" />
           ) : (
-            <ChevronRight aria-hidden="true" className="size-3.5" />
+            <ChevronRight aria-hidden="true" className="size-4" />
           )}
           {thread.comments.length} comment{thread.comments.length === 1 ? "" : "s"}
           {!open && first && <span className="text-[#8a96a8]"> · @{first.author_login}</span>}
         </button>
-        {location && <code className="text-[11.5px] text-[#8a96a8]">{location}</code>}
+        {location && <code className="text-[13px] text-[#8a96a8]">{location}</code>}
         {thread.is_outdated && (
-          <span className="rounded-full border border-[#5e4a1c] px-2 text-[11px] text-[#f2c464]">
+          <span className="rounded-full border border-[#5e4a1c] px-2 text-[13px] text-[#f2c464]">
             Outdated
           </span>
         )}
         {thread.is_resolved && (
-          <span className="inline-flex items-center gap-1 rounded-full border border-[#1f5a45] px-2 text-[11px] text-[#65dca4]">
-            <CheckCircle2 aria-hidden="true" className="size-3" /> Resolved
+          <span className="inline-flex items-center gap-1 rounded-full border border-[#1f5a45] px-2 text-[13px] text-[#65dca4]">
+            <CheckCircle2 aria-hidden="true" className="size-3.5" /> Resolved
           </span>
         )}
         {linkedIssue && (
@@ -78,7 +78,7 @@ export function Thread({
               setFiling((value) => !value);
             }}
           >
-            <Bot aria-hidden="true" className="size-3.5" />
+            <Bot aria-hidden="true" className="size-4" />
             Create finding
           </button>
         )}
@@ -142,7 +142,7 @@ export function Thread({
             ) : (
               <button
                 type="button"
-                className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-3 py-1.5 text-left text-[12.5px] text-[#7d8899] hover:border-[#343c4a] hover:text-[#c5cfdd]"
+                className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-3 py-1.5 text-left text-[14px] text-[#7d8899] hover:border-[#343c4a] hover:text-[#c5cfdd]"
                 onClick={() => setReplying(true)}
               >
                 Reply…
@@ -178,8 +178,8 @@ export function CommentItem({
 
   return (
     <li className="group px-3 py-2.5">
-      <div className="mb-1 flex items-center gap-2 text-[12px]">
-        <span className="grid size-5 place-items-center rounded-full bg-[#1f2530] text-[10px] font-semibold text-[#c5cfdd] uppercase">
+      <div className="mb-1 flex items-center gap-2 text-[13.5px]">
+        <span className="grid size-5 place-items-center rounded-full bg-[#1f2530] text-[12px] font-semibold text-[#c5cfdd] uppercase">
           {comment.author_login.slice(0, 1)}
         </span>
         <strong className="font-semibold text-[#e3e9f2]">@{comment.author_login}</strong>
@@ -208,7 +208,7 @@ export function CommentItem({
                 setEditing(true);
               }}
             >
-              <Pencil aria-hidden="true" className="size-3.5" />
+              <Pencil aria-hidden="true" className="size-4" />
             </button>
             <button
               type="button"
@@ -217,7 +217,7 @@ export function CommentItem({
               className={`${iconButton} hover:text-[#f2a9ae]`}
               onClick={() => setConfirmingDelete(true)}
             >
-              <Trash2 aria-hidden="true" className="size-3.5" />
+              <Trash2 aria-hidden="true" className="size-4" />
             </button>
           </span>
         )}
@@ -240,13 +240,13 @@ export function CommentItem({
           }
         />
       ) : (
-        <MarkdownView markdown={comment.body} className="pr-comment-body text-[13px]" />
+        <MarkdownView markdown={comment.body} className="pr-comment-body text-[14px]" />
       )}
 
       {confirmingDelete && (
         <div
           role="alert"
-          className="mt-2 flex items-center gap-2 rounded-md border border-[#713440] bg-[#1c1114] px-3 py-2 text-[12.5px] text-[#f2a9ae]"
+          className="mt-2 flex items-center gap-2 rounded-md border border-[#713440] bg-[#1c1114] px-3 py-2 text-[14px] text-[#f2a9ae]"
         >
           <span className="mr-auto">Delete this comment on GitHub?</span>
           <button type="button" className={buttonClass} onClick={() => setConfirmingDelete(false)}>
@@ -254,7 +254,7 @@ export function CommentItem({
           </button>
           <button
             type="button"
-            className="rounded-md border border-[#a33a48] bg-[#7d1f2c] px-2.5 py-1 text-[12.5px] font-[550] text-white hover:bg-[#962636]"
+            className="rounded-md border border-[#a33a48] bg-[#7d1f2c] px-2.5 py-1 text-[14px] font-[550] text-white hover:bg-[#962636]"
             disabled={writes.remove.isPending}
             onClick={() =>
               writes.remove.mutate(

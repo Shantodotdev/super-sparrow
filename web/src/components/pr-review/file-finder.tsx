@@ -110,23 +110,23 @@ export function FileFinder({
                 type="button"
                 onMouseEnter={() => setActive(index)}
                 onClick={() => choose(file.path)}
-                className={`flex w-full items-center gap-2 rounded-md border-0 px-3 py-1.5 text-left text-[13px] ${index === active ? "bg-[#1a2133] text-white" : "bg-transparent text-[#c5cfdd]"}`}
+                className={`flex w-full items-center gap-2 rounded-md border-0 px-3 py-1.5 text-left text-[14px] ${index === active ? "bg-[#1a2133] text-white" : "bg-transparent text-[#c5cfdd]"}`}
               >
                 <FileTypeIcon filename={file.path} contentType="" className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate font-mono text-[12.5px]">
+                <span className="min-w-0 flex-1 truncate font-mono text-[14px]">
                   <Highlighted text={file.path} ranges={ranges} />
                 </span>
                 {threads > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-[11px] text-[#8a96a8]">
-                    <MessageSquare aria-hidden="true" className="size-3" />
+                  <span className="inline-flex items-center gap-0.5 text-[13px] text-[#8a96a8]">
+                    <MessageSquare aria-hidden="true" className="size-3.5" />
                     {threads}
                   </span>
                 )}
-                <span className="text-[11px] text-[#65dca4]">+{file.additions}</span>
-                <span className="text-[11px] text-[#f2a9ae]">−{file.deletions}</span>
+                <span className="text-[13px] text-[#65dca4]">+{file.additions}</span>
+                <span className="text-[13px] text-[#f2a9ae]">−{file.deletions}</span>
                 {status !== "unviewed" && (
                   <span
-                    className={`text-[11px] ${status === "viewed" ? "text-[#719bff]" : "text-[#f2c464]"}`}
+                    className={`text-[13px] ${status === "viewed" ? "text-[#719bff]" : "text-[#f2c464]"}`}
                   >
                     {status === "viewed" ? "Viewed" : "Changed"}
                   </span>
@@ -136,7 +136,7 @@ export function FileFinder({
           );
         })}
         {results.length === 0 && (
-          <li className="px-3 py-2 text-[13px] text-[#8a96a8]">No files match.</li>
+          <li className="px-3 py-2 text-[14px] text-[#8a96a8]">No files match.</li>
         )}
       </ul>
     </Modal>

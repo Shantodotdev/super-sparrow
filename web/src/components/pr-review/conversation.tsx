@@ -37,15 +37,15 @@ export function Conversation({
           aria-label="Description"
           className="rounded-lg border border-[#262b34] bg-[#101317]"
         >
-          <header className="border-b border-[#1d2128] px-4 py-2 text-[12.5px] text-[#9ba9bc]">
+          <header className="border-b border-[#1d2128] px-4 py-2 text-[14px] text-[#9ba9bc]">
             <strong className="text-[#e3e9f2]">@{review.pull_request.author_login}</strong> opened{" "}
             {formatRelative(review.pull_request.opened_at)}
           </header>
           <div className="px-4 py-3">
             {detail.body.trim() ? (
-              <MarkdownView markdown={detail.body} className="pr-comment-body text-[13.5px]" />
+              <MarkdownView markdown={detail.body} className="pr-comment-body text-[14px]" />
             ) : (
-              <p className="m-0 text-[13px] text-[#8a96a8]">No description.</p>
+              <p className="m-0 text-[14px] text-[#8a96a8]">No description.</p>
             )}
           </div>
         </section>
@@ -55,14 +55,14 @@ export function Conversation({
             {reviews.map((item) => (
               <li
                 key={item.id}
-                className="rounded-lg border border-[#20242b] bg-[#0d0f12] px-4 py-2.5 text-[12.5px] text-[#9ba9bc]"
+                className="rounded-lg border border-[#20242b] bg-[#0d0f12] px-4 py-2.5 text-[14px] text-[#9ba9bc]"
               >
                 <strong className="text-[#e3e9f2]">@{item.author_login}</strong>{" "}
                 {reviewStateLabels[item.state] ?? item.state} · {formatRelative(item.submitted_at)}
                 {item.body.trim() && (
                   <MarkdownView
                     markdown={item.body}
-                    className="pr-comment-body mt-1.5 text-[13px]"
+                    className="pr-comment-body mt-1.5 text-[14px]"
                   />
                 )}
               </li>
@@ -70,7 +70,7 @@ export function Conversation({
           </ul>
         )}
 
-        <h2 className="mt-7 mb-2 text-[13px] font-semibold text-[#c5cfdd]">
+        <h2 className="mt-7 mb-2 text-[14px] font-semibold text-[#c5cfdd]">
           Conversation{detail.comments.length > 0 ? ` · ${detail.comments.length}` : ""}
         </h2>
         {detail.comments.length > 0 ? (
@@ -86,7 +86,7 @@ export function Conversation({
             ))}
           </ol>
         ) : (
-          <p className="m-0 text-[13px] text-[#8a96a8]">No comments yet.</p>
+          <p className="m-0 text-[14px] text-[#8a96a8]">No comments yet.</p>
         )}
 
         <div className="mt-4">

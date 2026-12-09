@@ -221,7 +221,7 @@
 /* Pull request comments are short, so they size to their text in the reviewer's denser type. */
 .pr-comment-body .tiptap {
   min-height: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
   color: #d0d8e4;
 }

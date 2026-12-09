@@ -44,7 +44,7 @@ const stateStyles: Record<string, string> = {
 };
 
 const toggleClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[12px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2] aria-pressed:border-[#3a4a78] aria-pressed:bg-[#151c2c] aria-pressed:text-[#d2e0ff]";
+  "inline-flex items-center gap-1.5 rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[13.5px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2] aria-pressed:border-[#3a4a78] aria-pressed:bg-[#151c2c] aria-pressed:text-[#d2e0ff]";
 
 /**
  * The review page's header: state, title, branches and size, the linked issue, checks, view
@@ -87,22 +87,22 @@ export function ReviewHeader({
           to="/$projectSlug/pulls"
           params={{ projectSlug }}
           search={{ state: "open" }}
-          className="inline-flex items-center gap-1 text-[12.5px] text-[#8a96a8] hover:text-[#e3e9f2]"
+          className="inline-flex items-center gap-1 text-[14px] text-[#8a96a8] hover:text-[#e3e9f2]"
         >
-          <ArrowLeft aria-hidden="true" className="size-3.5" /> Pull requests
+          <ArrowLeft aria-hidden="true" className="size-4" /> Pull requests
         </Link>
         <span
-          className={`rounded-full border px-2.5 py-[2px] text-[12px] ${stateStyles[stateKey]}`}
+          className={`rounded-full border px-2.5 py-[2px] text-[13.5px] ${stateStyles[stateKey]}`}
         >
           {pullRequestStateLabel(pull)}
         </span>
-        <h1 className="m-0 min-w-0 truncate text-[17px] font-semibold text-[#f5f6fa]">
+        <h1 className="m-0 min-w-0 truncate text-[21px] font-semibold text-[#f5f6fa]">
           {pull.title} <span className="font-normal text-[#7d8899]">#{pull.number}</span>
         </h1>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {url && (
             <a href={url} target="_blank" rel="noreferrer noopener" className={buttonClass}>
-              <ExternalLink aria-hidden="true" className="size-3.5" /> GitHub
+              <ExternalLink aria-hidden="true" className="size-4" /> GitHub
             </a>
           )}
           {pull.state !== "merged" && (
@@ -120,11 +120,11 @@ export function ReviewHeader({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12.5px] text-[#8a96a8]">
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px] text-[#8a96a8]">
         <span>
           {pull.repository} · @{pull.author_login}
         </span>
-        <code className="rounded bg-[#151920] px-1.5 py-px text-[12px] text-[#c5cfdd]">
+        <code className="rounded bg-[#151920] px-1.5 py-px text-[13.5px] text-[#c5cfdd]">
           {pull.head_ref} → {pull.base_ref}
         </code>
         <span>
@@ -151,7 +151,7 @@ export function ReviewHeader({
             onClick={onToggleTree}
             title={treeOpen ? "Hide the file tree" : "Show the file tree"}
           >
-            <PanelLeft aria-hidden="true" className="size-3.5" />
+            <PanelLeft aria-hidden="true" className="size-4" />
             <span className="max-[1280px]:sr-only">Tree</span>
           </button>
           <button
@@ -160,7 +160,7 @@ export function ReviewHeader({
             onClick={onOpenFinder}
             title="Find a file (T)"
           >
-            <Search aria-hidden="true" className="size-3.5" />
+            <Search aria-hidden="true" className="size-4" />
             <span className="max-[1280px]:sr-only">Find file</span>
           </button>
           <div role="group" aria-label="Diff layout" className="inline-flex gap-1">
@@ -171,7 +171,7 @@ export function ReviewHeader({
               onClick={() => setDiffMode(store, "unified")}
               title="Unified (X)"
             >
-              <Rows3 aria-hidden="true" className="size-3.5" />
+              <Rows3 aria-hidden="true" className="size-4" />
               <span className="max-[1280px]:sr-only">Unified</span>
             </button>
             <button
@@ -181,7 +181,7 @@ export function ReviewHeader({
               onClick={() => setDiffMode(store, "split")}
               title="Split (X). Narrow windows show one column."
             >
-              <Columns2 aria-hidden="true" className="size-3.5" />
+              <Columns2 aria-hidden="true" className="size-4" />
               <span className="max-[1280px]:sr-only">Split</span>
             </button>
           </div>
@@ -194,7 +194,7 @@ export function ReviewHeader({
               onClick={onToggleIssuePanel}
               title="Show the linked issue's plan and findings"
             >
-              <PanelRight aria-hidden="true" className="size-3.5" />
+              <PanelRight aria-hidden="true" className="size-4" />
               <span className="max-[1280px]:sr-only">Issue</span>
             </button>
           )}
@@ -270,9 +270,9 @@ function ViewOptions({ store }: { store: ReviewStore }) {
         title="View options"
         onClick={() => setOpen((value) => !value)}
       >
-        <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+        <SlidersHorizontal aria-hidden="true" className="size-4" />
         <span className="max-[1280px]:sr-only">View</span>
-        {active > 0 && <span className="text-[11px] text-[#9fb6ff]">{active}</span>}
+        {active > 0 && <span className="text-[13px] text-[#9fb6ff]">{active}</span>}
       </button>
       {open && (
         <FloatingMenu
@@ -288,12 +288,12 @@ function ViewOptions({ store }: { store: ReviewStore }) {
                 type="button"
                 role="menuitemcheckbox"
                 aria-checked={option.checked}
-                className="flex w-full items-center gap-2.5 rounded border-0 bg-transparent px-2.5 py-2 text-left text-[13px] text-[#d7dfeb] hover:bg-[#1b2027]"
+                className="flex w-full items-center gap-2.5 rounded border-0 bg-transparent px-2.5 py-2 text-left text-[14px] text-[#d7dfeb] hover:bg-[#1b2027]"
                 onClick={option.toggle}
               >
                 <span
                   aria-hidden="true"
-                  className={`grid size-4 place-items-center rounded border text-[11px] ${
+                  className={`grid size-4 place-items-center rounded border text-[13px] ${
                     option.checked
                       ? "border-[#426fff] bg-[#426fff] text-white"
                       : "border-[#3a414d] text-transparent"
@@ -322,9 +322,9 @@ function ChecksSummary({ review }: { review: PullRequestReview }) {
   if (summary === "none") return null;
 
   const icon = {
-    success: <CircleCheck aria-hidden="true" className="size-3.5 text-[#65dca4]" />,
-    failure: <CircleX aria-hidden="true" className="size-3.5 text-[#f2a9ae]" />,
-    pending: <CircleDashed aria-hidden="true" className="size-3.5 text-[#f2c464]" />,
+    success: <CircleCheck aria-hidden="true" className="size-4 text-[#65dca4]" />,
+    failure: <CircleX aria-hidden="true" className="size-4 text-[#f2a9ae]" />,
+    pending: <CircleDashed aria-hidden="true" className="size-4 text-[#f2c464]" />,
   };
   const failed = checks.filter((check) => checkOutcome(check) === "failure").length;
   const label =
@@ -359,11 +359,11 @@ function ChecksSummary({ review }: { review: PullRequestReview }) {
               return (
                 <li
                   key={`${check.name}:${index}`}
-                  className="flex items-center gap-2 rounded px-2 py-1.5 text-[12.5px] text-[#c5cfdd]"
+                  className="flex items-center gap-2 rounded px-2 py-1.5 text-[14px] text-[#c5cfdd]"
                 >
                   {icon[outcome]}
                   <span className="min-w-0 flex-1 truncate">{check.name}</span>
-                  <span className="text-[11.5px] text-[#8a96a8]">
+                  <span className="text-[13px] text-[#8a96a8]">
                     {check.conclusion || check.status}
                   </span>
                   {href && (
@@ -390,7 +390,7 @@ function ChecksSummary({ review }: { review: PullRequestReview }) {
 function MergeNote({ review }: { review: PullRequestReview }) {
   const blocker = mergeBlocker(review.detail);
   if (!blocker) return null;
-  return <p className="m-0 mt-2 text-[12px] text-[#f2c464]">{blocker}</p>;
+  return <p className="m-0 mt-2 text-[13.5px] text-[#f2c464]">{blocker}</p>;
 }
 
 /**
@@ -426,7 +426,7 @@ function MergeButton({
         title={access.ready ? (blocker ?? undefined) : access.reason}
         onClick={() => setOpen((value) => !value)}
       >
-        <GitMerge aria-hidden="true" className="size-3.5" /> Merge
+        <GitMerge aria-hidden="true" className="size-4" /> Merge
       </button>
       {open && chosen && (
         <FloatingMenu
@@ -437,13 +437,13 @@ function MergeButton({
         >
           <div ref={content}>
             <fieldset className="m-0 border-0 p-0">
-              <legend className="mb-2 text-[12px] font-semibold text-[#9ba9bc]">
+              <legend className="mb-2 text-[13.5px] font-semibold text-[#9ba9bc]">
                 Merge method
               </legend>
               {detail.merge_methods.map((item) => (
                 <label
                   key={item}
-                  className="flex cursor-pointer items-center gap-2 py-1 text-[13px] text-[#d7dfeb]"
+                  className="flex cursor-pointer items-center gap-2 py-1 text-[14px] text-[#d7dfeb]"
                 >
                   <input
                     type="radio"
@@ -456,7 +456,7 @@ function MergeButton({
                 </label>
               ))}
             </fieldset>
-            {blocker && <p className="m-0 mt-2 text-[12px] text-[#f2c464]">{blocker}</p>}
+            {blocker && <p className="m-0 mt-2 text-[13.5px] text-[#f2c464]">{blocker}</p>}
             <button
               type="button"
               className={`${primaryButtonClass} mt-3 w-full justify-center`}

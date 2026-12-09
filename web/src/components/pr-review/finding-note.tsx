@@ -20,17 +20,17 @@ export function FindingNote({ finding }: { finding: Finding }) {
 
   return (
     <article className="my-1.5 rounded-lg border border-[#3a3164] bg-[#14121f] px-3 py-2.5 font-sans">
-      <header className="flex flex-wrap items-center gap-2 text-[12px]">
-        <Bot aria-hidden="true" className="size-3.5 text-[#a594ff]" />
+      <header className="flex flex-wrap items-center gap-2 text-[13.5px]">
+        <Bot aria-hidden="true" className="size-4 text-[#a594ff]" />
         <span className="font-semibold text-[#c8bfff]">
           Round {finding.round} · {finding.label}
         </span>
         <SeverityBadge value={finding.severity} />
         <span className="text-[#8a96a8]">{findingStatusLabel[finding.status]}</span>
       </header>
-      <p className="m-0 mt-1.5 text-[13px] font-[550] text-[#e3e9f2]">{finding.title}</p>
+      <p className="m-0 mt-1.5 text-[14px] font-[550] text-[#e3e9f2]">{finding.title}</p>
       {finding.problem && (
-        <p className="m-0 mt-1 line-clamp-4 text-[12.5px] whitespace-pre-wrap text-[#a2aec2]">
+        <p className="m-0 mt-1 line-clamp-4 text-[14px] whitespace-pre-wrap text-[#a2aec2]">
           {finding.problem}
         </p>
       )}

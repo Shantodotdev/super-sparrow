@@ -16,7 +16,7 @@ const severities: { value: FindingSeverity; label: string }[] = [
 ];
 
 const fieldClass =
-  "w-full rounded-md border border-[#303641] bg-[#0d0f12] px-2.5 py-1.5 text-[13px] text-[#e3e9f2] placeholder:text-[#5f6b7d] focus:border-[#4b5b78] focus:outline-none";
+  "w-full rounded-md border border-[#303641] bg-[#0d0f12] px-2.5 py-1.5 text-[14px] text-[#e3e9f2] placeholder:text-[#5f6b7d] focus:border-[#4b5b78] focus:outline-none";
 
 /**
  * Files a GitHub review thread as a finding on the pull request's linked issue, marked Fix so an
@@ -62,9 +62,9 @@ export function ThreadFindingForm({
     return (
       <div
         role="status"
-        className="flex flex-wrap items-center gap-2 border-t border-[#1d2128] bg-[#14121f] px-3 py-2 text-[12.5px] text-[#c8bfff]"
+        className="flex flex-wrap items-center gap-2 border-t border-[#1d2128] bg-[#14121f] px-3 py-2 text-[14px] text-[#c8bfff]"
       >
-        <Bot aria-hidden="true" className="size-3.5 text-[#a594ff]" />
+        <Bot aria-hidden="true" className="size-4 text-[#a594ff]" />
         <span className="mr-auto">
           Filed as round {create.data.round} · {create.data.label} on {issueKey}, marked Fix.
         </span>
@@ -78,7 +78,7 @@ export function ThreadFindingForm({
   return (
     <form
       aria-label="Create finding"
-      className="grid gap-2 border-t border-[#1d2128] bg-[#121119] px-3 py-2.5 text-[12.5px]"
+      className="grid gap-2 border-t border-[#1d2128] bg-[#121119] px-3 py-2.5 text-[14px]"
       onSubmit={submit}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -89,7 +89,7 @@ export function ThreadFindingForm({
     >
       <div className="flex flex-wrap items-center gap-2">
         <span className="inline-flex items-center gap-1.5 font-semibold text-[#c8bfff]">
-          <Bot aria-hidden="true" className="size-3.5 text-[#a594ff]" />
+          <Bot aria-hidden="true" className="size-4 text-[#a594ff]" />
           Finding on {issueKey}
         </span>
         <div role="radiogroup" aria-label="Severity" className="ml-auto flex gap-1">
@@ -99,7 +99,7 @@ export function ThreadFindingForm({
               type="button"
               role="radio"
               aria-checked={severity === option.value}
-              className={`rounded-full border px-2.5 py-0.5 text-[12px] ${
+              className={`rounded-full border px-2.5 py-0.5 text-[13.5px] ${
                 severity === option.value
                   ? "border-[#6a5acd] bg-[#2a2450] text-white"
                   : "border-[#303641] bg-transparent text-[#9ba9bc] hover:text-[#e3e9f2]"
@@ -138,14 +138,14 @@ export function ThreadFindingForm({
         />
       </div>
 
-      <p className="m-0 text-[12px] text-[#7d8899]">
+      <p className="m-0 text-[13.5px] text-[#7d8899]">
         The thread's {thread.comments.length} comment
         {thread.comments.length === 1 ? " becomes" : "s become"} the problem, with a link back to
         GitHub.
       </p>
 
       {create.isError && (
-        <p role="alert" className="m-0 text-[12.5px] text-[#f2a9ae]">
+        <p role="alert" className="m-0 text-[14px] text-[#f2a9ae]">
           {create.error.message}
         </p>
       )}

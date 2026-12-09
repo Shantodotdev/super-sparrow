@@ -36,7 +36,7 @@ export const Route = createFileRoute("/$projectSlug/pulls_/$pullId")({
 });
 
 const tabClass =
-  "relative border-0 bg-transparent px-1 pb-2.5 text-[13px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
+  "relative border-0 bg-transparent px-1 pb-2.5 text-[14px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
 
 /**
  * Reviews one pull request in the app: its changed files as a tree beside the selected file's
@@ -155,14 +155,14 @@ function PullRequestReviewPage() {
 
   if (review.isPending) {
     return (
-      <div className="pr-review p-8 text-[13px] text-[#8a96a8]" role="status">
+      <div className="pr-review p-8 text-[14px] text-[#8a96a8]" role="status">
         Loading pull request…
       </div>
     );
   }
   if (review.error) {
     return (
-      <div className="pr-review p-8 text-[13px] text-[#f2a9ae]" role="alert">
+      <div className="pr-review p-8 text-[14px] text-[#f2a9ae]" role="alert">
         {review.error.message}
       </div>
     );
@@ -218,16 +218,16 @@ function PullRequestReviewPage() {
         <div className="relative flex min-h-0 flex-1">
           <aside
             hidden={!treeOpen}
-            className="flex w-[300px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[260px] max-[1100px]:w-[230px]"
+            className="flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
           >
-            {files.isPending && <p className="m-3 text-[12.5px] text-[#8a96a8]">Loading files…</p>}
+            {files.isPending && <p className="m-3 text-[14px] text-[#8a96a8]">Loading files…</p>}
             {files.error && (
-              <p role="alert" className="m-3 text-[12.5px] text-[#f2a9ae]">
+              <p role="alert" className="m-3 text-[14px] text-[#f2a9ae]">
                 {files.error.message}
               </p>
             )}
             {files.data?.truncated && (
-              <p className="m-0 border-b border-[#3a3018] bg-[#1d190e] px-3 py-2 text-[12px] text-[#f2c464]">
+              <p className="m-0 border-b border-[#3a3018] bg-[#1d190e] px-3 py-2 text-[13.5px] text-[#f2c464]">
                 GitHub lists at most 3,000 files; the rest are only on GitHub.
               </p>
             )}
@@ -295,7 +295,7 @@ function PullRequestReviewPage() {
                 />
               </>
             ) : (
-              files.data && <p className="m-6 text-[13px] text-[#8a96a8]">No changed files.</p>
+              files.data && <p className="m-6 text-[14px] text-[#8a96a8]">No changed files.</p>
             )}
           </main>
 
@@ -341,7 +341,7 @@ function FileHeader({
 }) {
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[#1d2128] bg-[#0d0f12] px-4 py-2">
-      <h2 className="m-0 min-w-0 flex-1 truncate font-mono text-[13px] font-normal text-[#e3e9f2]">
+      <h2 className="m-0 min-w-0 flex-1 truncate font-mono text-[14px] font-normal text-[#e3e9f2]">
         {file.previous_path && file.previous_path !== file.path ? (
           <>
             <span className="text-[#7d8899]">{file.previous_path} → </span>
@@ -351,24 +351,24 @@ function FileHeader({
           file.path
         )}
       </h2>
-      <span className="text-[12px]">
+      <span className="text-[13.5px]">
         <span className="text-[#65dca4]">+{file.additions}</span>{" "}
         <span className="text-[#f2a9ae]">−{file.deletions}</span>
       </span>
       <button
         type="button"
-        className="rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[12px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2]"
+        className="rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[13.5px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2]"
         onClick={onCommentOnFile}
       >
         Comment on file
       </button>
       {canMarkViewed && (
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12.5px] text-[#c5cfdd]">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] text-[#c5cfdd]">
           <input
             type="checkbox"
             checked={viewed === "viewed"}
             onChange={() => onToggleViewed(viewed !== "viewed")}
-            className="size-3.5 accent-[#426fff]"
+            className="size-4 accent-[#426fff]"
           />
           {viewed === "changed" ? "Changed since viewed" : "Viewed"}
         </label>
