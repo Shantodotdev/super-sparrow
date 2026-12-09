@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FileDiff } from "../components/pr-review/file-diff";
 import { FileFinder } from "../components/pr-review/file-finder";
 import { FileTree } from "../components/pr-review/file-tree";
+import { ChecksTab } from "../components/pr-review/checks-tab";
 import { Conversation } from "../components/pr-review/conversation";
 import { IssuePanel } from "../components/pr-review/issue-panel";
 import { MaterialIcon } from "../components/pr-review/material-icon";
@@ -23,7 +24,7 @@ import {
   toggleWrapLines,
   useReviewStore,
 } from "../lib/pr-review-store";
-import { findingsByThread, threadsByPath } from "../lib/pull-request-review";
+import { findingsByThread, summarizeChecks, threadsByPath } from "../lib/pull-request-review";
 import { useMediaQuery } from "../lib/use-media-query";
 import type { Finding } from "../lib/types";
 import { issueFindingsQuery } from "../queries/issue-resources";
@@ -34,16 +35,22 @@ import {
   useSetFilesViewed,
 } from "../queries/pull-request-review";
 
-type ReviewSearch = { file?: string; view?: "conversation" };
+type ReviewSearch = { file?: string; view?: "conversation" | "checks" };
 
 export const Route = createFileRoute("/$projectSlug/pulls_/$pullId")({
   staticData: { section: "pulls" },
   validateSearch: (search: Record<string, unknown>): ReviewSearch => ({
     ...(typeof search.file === "string" && search.file ? { file: search.file } : {}),
-    ...(search.view === "conversation" ? { view: "conversation" as const } : {}),
+    ...(search.view === "conversation" || search.view === "checks" ? { view: search.view } : {}),
   }),
   component: PullRequestReviewPage,
 });
+
+const checkDot = {
+  success: "bg-[#2ee68a]",
+  failure: "bg-[#ff6b78]",
+  pending: "bg-[#f2c464]",
+} as const;
 
 const tabClass =
   "relative border-0 bg-transparent px-1 py-3.5 text-[14px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
@@ -144,6 +151,8 @@ function PullRequestReviewPage() {
   const selected = sorted.find((file) => file.path === search.file) ?? navigable[0] ?? sorted[0];
   const selectedIndex = selected ? navigable.findIndex((file) => file.path === selected.path) : -1;
   const conversation = search.view === "conversation";
+  const checksView = search.view === "checks";
+  const filesView = !search.view;
   const canMarkViewed = me.data?.kind === "human";
 
   const select = (path: string) => void navigate({ search: { file: path }, replace: true });
@@ -159,10 +168,13 @@ function PullRequestReviewPage() {
 
   useShortcutKeys({
     prFilesTab: () => {
-      if (conversation) void navigate({ search: { file: search.file } });
+      if (!filesView) void navigate({ search: { file: search.file } });
     },
     prConversationTab: () => {
       if (!conversation) void navigate({ search: { file: search.file, view: "conversation" } });
+    },
+    prChecksTab: () => {
+      if (!checksView) void navigate({ search: { file: search.file, view: "checks" } });
     },
     prOpenGitHub: () => {
       const url = webUrl(pull?.url ?? "");
@@ -170,7 +182,7 @@ function PullRequestReviewPage() {
     },
   });
   useShortcutKeys(
-    conversation
+    !filesView
       ? {}
       : {
           prToggleTree: () => setTreeChoice(!treeOpen),
@@ -196,7 +208,7 @@ function PullRequestReviewPage() {
     ["prNextFile", "prPreviousFile"],
   );
 
-  if (review.isPending) return <PullRequestSkeleton conversation={conversation} />;
+  if (review.isPending) return <PullRequestSkeleton conversation={!filesView} />;
   if (review.error) {
     return (
       <div className="pr-review p-8 text-[14px] text-[#f2a9ae]" role="alert">
@@ -205,6 +217,7 @@ function PullRequestReviewPage() {
     );
   }
   const data = review.data;
+  const checkSummary = summarizeChecks(data.detail.checks);
   const linkedIssue = data.pull_request.issue_key
     ? { issueKey: data.pull_request.issue_key, pullNumber: data.pull_request.number, filed }
     : undefined;
@@ -224,7 +237,7 @@ function PullRequestReviewPage() {
           <button
             type="button"
             role="tab"
-            aria-selected={!conversation}
+            aria-selected={filesView}
             className={tabClass}
             onClick={() => void navigate({ search: { file: search.file } })}
           >
@@ -242,8 +255,23 @@ function PullRequestReviewPage() {
               {data.detail.comments.length + data.detail.threads.length}
             </span>
           </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={checksView}
+            className={tabClass}
+            onClick={() => void navigate({ search: { file: search.file, view: "checks" } })}
+          >
+            {checkSummary !== "none" && (
+              <span
+                aria-hidden="true"
+                className={`mr-1.5 inline-block size-2 rounded-full ${checkDot[checkSummary]}`}
+              />
+            )}
+            Checks <span className="text-[#9aa6b8]">{data.detail.checks.length}</span>
+          </button>
         </div>
-        {!conversation && (
+        {filesView && (
           <ReviewToolbar
             store={store}
             hasIssue={!!data.pull_request.issue_key}
@@ -263,6 +291,8 @@ function PullRequestReviewPage() {
           access={access}
           onOpenFile={(path) => void navigate({ search: { file: path } })}
         />
+      ) : checksView ? (
+        <ChecksTab review={data} projectKey={project.key} pullID={pullID} />
       ) : (
         <div className="relative flex min-h-0 flex-1">
           <aside

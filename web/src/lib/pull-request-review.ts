@@ -33,6 +33,14 @@ export type PullRequestCheck = {
   status: string;
   conclusion: string;
   html_url: string;
+  source: string;
+  suite_id: number;
+  workflow: string;
+  run_url: string;
+  started_at: string | null;
+  completed_at: string | null;
+  title: string;
+  summary: string;
 };
 
 export type PullRequestReviewSummary = {
@@ -104,6 +112,65 @@ export function checkOutcome(check: PullRequestCheck): Exclude<CheckSummary, "no
   )
     ? "failure"
     : "success";
+}
+
+export type CheckState = "failure" | "pending" | "skipped" | "success";
+
+/** Whether a check failed, is still running, was skipped, or passed. */
+export function checkState(check: PullRequestCheck): CheckState {
+  if (checkOutcome(check) === "pending") return "pending";
+  if (checkOutcome(check) === "failure") return "failure";
+  return ["skipped", "neutral"].includes(check.conclusion) ? "skipped" : "success";
+}
+
+/** The word for a state in a count, such as "2 failing". */
+export const checkGroupStateLabel: Record<CheckState, string> = {
+  failure: "failing",
+  pending: "in progress",
+  skipped: "skipped",
+  success: "successful",
+};
+
+const stateOrder: CheckState[] = ["failure", "pending", "success", "skipped"];
+
+/** The checks one workflow run (or one reporting app) sent, with the state the worst of them gives. */
+export type CheckGroup = {
+  key: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  state: CheckState;
+  checks: PullRequestCheck[];
+};
+
+/**
+ * Groups checks by the workflow run that reported them, or by app for commit statuses. Failing
+ * groups come first, then running, successful, and skipped ones, and so do the checks inside.
+ */
+export function groupChecks(checks: PullRequestCheck[]): CheckGroup[] {
+  const groups = new Map<string, CheckGroup>();
+  for (const check of checks) {
+    const key = check.suite_id > 0 ? `suite:${check.suite_id}` : `source:${check.source}`;
+    const group = groups.get(key) ?? {
+      key,
+      title: check.workflow || check.source || "Checks",
+      subtitle: check.workflow ? check.source : "",
+      url: check.run_url,
+      state: "skipped" as CheckState,
+      checks: [],
+    };
+    group.checks.push(check);
+    groups.set(key, group);
+  }
+
+  const rank = (state: CheckState) => stateOrder.indexOf(state);
+  for (const group of groups.values()) {
+    group.checks.sort(
+      (a, b) => rank(checkState(a)) - rank(checkState(b)) || a.name.localeCompare(b.name),
+    );
+    group.state = checkState(group.checks[0]!);
+  }
+  return [...groups.values()].sort((a, b) => rank(a.state) - rank(b.state));
 }
 
 /** Explains why GitHub will not merge the pull request yet, or returns null when it can. */

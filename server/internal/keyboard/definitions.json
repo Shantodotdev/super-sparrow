@@ -188,6 +188,11 @@
     "group": "Pull request page",
     "binding": "2"
   },
+  "prChecksTab": {
+    "label": "Checks tab",
+    "group": "Pull request page",
+    "binding": "3"
+  },
   "prToggleTree": {
     "label": "Show or hide the file tree",
     "group": "Pull request page",

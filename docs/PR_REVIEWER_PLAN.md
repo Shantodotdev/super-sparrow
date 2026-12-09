@@ -238,24 +238,24 @@ A `useSyncExternalStore` store for short-lived interaction state only. Server da
 
 Shortcuts are defined in `server/internal/keyboard/definitions.json` in a "Pull request page" group, so people can rebind them in Settings, and they may share keys with the issue list and issue page because those pages are never open together. `Mod+K` stays the global command palette and `C` stays "new issue", so commenting uses `R`.
 
-| Key         | Action                                       |
-| ----------- | -------------------------------------------- |
-| `J` / `K`   | Next / previous file                         |
-| `↓` / `↑`   | Next / previous line                         |
-| `N` / `P`   | Next / previous hunk                         |
-| `]` / `[`   | Next / previous thread or finding            |
-| `V`         | Mark file viewed and go to the next unviewed |
-| `R`         | Comment on the focused line or selection     |
-| `X`         | Switch unified / split                       |
-| `T`         | File finder (GitHub's key for it)            |
-| `1` / `2`   | Files / Conversation tab                     |
-| `B`         | Show or hide the file tree                   |
-| `L`         | Show or hide the linked issue                |
-| `Z`         | Wrap long lines                              |
-| `O`         | Open on GitHub                               |
-| `U`         | Back to the pull request list                |
-| `Mod+Enter` | Post the comment                             |
-| `Escape`    | Close the composer or finder                 |
+| Key             | Action                                       |
+| --------------- | -------------------------------------------- |
+| `J` / `K`       | Next / previous file                         |
+| `↓` / `↑`       | Next / previous line                         |
+| `N` / `P`       | Next / previous hunk                         |
+| `]` / `[`       | Next / previous thread or finding            |
+| `V`             | Mark file viewed and go to the next unviewed |
+| `R`             | Comment on the focused line or selection     |
+| `X`             | Switch unified / split                       |
+| `T`             | File finder (GitHub's key for it)            |
+| `1` / `2` / `3` | Files / Conversation / Checks tab            |
+| `B`             | Show or hide the file tree                   |
+| `L`             | Show or hide the linked issue                |
+| `Z`             | Wrap long lines                              |
+| `O`             | Open on GitHub                               |
+| `U`             | Back to the pull request list                |
+| `Mod+Enter`     | Post the comment                             |
+| `Escape`        | Close the composer or finder                 |
 
 ## 8. Super Sparrow Integration
 

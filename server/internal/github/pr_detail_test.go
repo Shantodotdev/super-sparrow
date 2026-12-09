@@ -121,7 +121,15 @@ func paginatedGraphQL(calls *atomic.Int32) func(string, map[string]any) any {
 func (h *harness) detailRoutes() {
 	h.fake.set(h.comparePath(longHead), comparison(mergeBase))
 	h.fake.set("GET /repos/acme/widgets/commits/"+longHead+"/check-runs?per_page=100", map[string]any{"check_runs": []any{
-		map[string]any{"name": "build", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/widgets/runs/1"},
+		map[string]any{
+			"name": "build", "status": "completed", "conclusion": "success", "html_url": "https://github.com/acme/widgets/runs/1",
+			"started_at": "2026-03-01T08:00:00Z", "completed_at": "2026-03-01T08:01:30Z",
+			"app": map[string]any{"name": "GitHub Actions"}, "check_suite": map[string]any{"id": 77},
+			"output": map[string]any{"title": "Built", "summary": strings.Repeat("x", maxCheckSummary+10)},
+		},
+	}})
+	h.fake.set("GET /repos/acme/widgets/actions/runs?per_page=100&head_sha="+longHead, map[string]any{"workflow_runs": []any{
+		map[string]any{"name": "CI", "html_url": "https://github.com/acme/widgets/actions/runs/9", "check_suite_id": 77},
 	}})
 	h.fake.set("GET /repos/acme/widgets/commits/"+longHead+"/status", map[string]any{"statuses": []any{
 		map[string]any{"context": "ci/legacy", "state": "pending", "target_url": "https://ci.example/1"},
@@ -159,12 +167,24 @@ func TestPullRequestDetailFollowsEveryPageAndMapsGitHubsFields(t *testing.T) {
 	if detail.Body != "Adds **meta** comments." || detail.BaseSHA != baseOid || detail.HeadSHA != longHead || detail.MergeBaseSHA != mergeBase {
 		t.Fatalf("detail = %+v", detail)
 	}
-	wantChecks := []Check{
-		{Name: "build", Status: "completed", Conclusion: "success", HTMLURL: "https://github.com/acme/widgets/runs/1"},
-		{Name: "ci/legacy", Status: "in_progress", HTMLURL: "https://ci.example/1"},
-	}
-	if !slices.Equal(detail.Checks, wantChecks) {
+	if len(detail.Checks) != 2 {
 		t.Fatalf("checks = %+v", detail.Checks)
+	}
+	build, legacy := detail.Checks[0], detail.Checks[1]
+	if build.Name != "build" || build.Status != "completed" || build.Conclusion != "success" || build.HTMLURL != "https://github.com/acme/widgets/runs/1" {
+		t.Fatalf("build = %+v", build)
+	}
+	if build.Source != "GitHub Actions" || build.SuiteID != 77 || build.Workflow != "CI" || build.RunURL != "https://github.com/acme/widgets/actions/runs/9" {
+		t.Fatalf("build workflow = %+v", build)
+	}
+	if build.StartedAt == nil || build.CompletedAt == nil || build.CompletedAt.Sub(*build.StartedAt) != 90*time.Second {
+		t.Fatalf("build times = %v %v", build.StartedAt, build.CompletedAt)
+	}
+	if build.Title != "Built" || len([]rune(build.Summary)) != maxCheckSummary+1 || !strings.HasSuffix(build.Summary, "…") {
+		t.Fatalf("build output = %q (%d)", build.Title, len([]rune(build.Summary)))
+	}
+	if legacy.Name != "ci/legacy" || legacy.Status != "in_progress" || legacy.HTMLURL != "https://ci.example/1" || legacy.Source != "Commit status" || legacy.SuiteID != 0 || legacy.Workflow != "" {
+		t.Fatalf("legacy = %+v", legacy)
 	}
 	if view.PullRequest.ID != pull.ID || view.ViewedFiles == nil {
 		t.Fatalf("view = %+v", view)
