@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   findingProblemFromThread,
+  conversationTimeline,
   findingsByThread,
+  type PullRequestDetail,
   findingTitleFromThread,
   type ReviewComment,
   type ReviewThread,
@@ -35,6 +37,7 @@ function thread(...comments: ReviewComment[]): ReviewThread {
     is_resolved: false,
     is_outdated: false,
     comments,
+    diff_hunk: "",
   };
 }
 
@@ -77,5 +80,30 @@ describe("findingsByThread", () => {
 
     const result = findingsByThread([thread(comment("ana", "x"))], [filed, other]);
     expect([...result]).toEqual([["T_1", filed]]);
+  });
+});
+
+describe("conversationTimeline", () => {
+  test("orders newest first, places a thread by its latest reply, and drops empty comment reviews", () => {
+    const at = (day: number) => `2026-12-0${day}T00:00:00Z`;
+    const detail = {
+      comments: [{ ...comment("ana", "general"), created_at: at(3) }],
+      threads: [
+        thread(
+          { ...comment("bo", "line"), created_at: at(1) },
+          { ...comment("ana", "reply"), created_at: at(4) },
+        ),
+      ],
+      reviews: [
+        { id: 1, state: "commented", body: "", submitted_at: at(1) },
+        { id: 2, state: "approved", body: "", submitted_at: at(2) },
+      ],
+    } as unknown as PullRequestDetail;
+
+    expect(conversationTimeline(detail).map((item) => item.kind)).toEqual([
+      "thread",
+      "comment",
+      "review",
+    ]);
   });
 });

@@ -28,6 +28,7 @@ const thread = (
   is_resolved: false,
   is_outdated: false,
   comments: [],
+  diff_hunk: "",
   ...extra,
 });
 

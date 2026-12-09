@@ -123,8 +123,12 @@ export function FileFinder({
                     {threads}
                   </span>
                 )}
-                <span className="text-[13px] text-[#65dca4]">+{formatCount(file.additions)}</span>
-                <span className="text-[13px] text-[#f2a9ae]">−{formatCount(file.deletions)}</span>
+                <span className="text-[13px] font-semibold text-[#2ee68a]">
+                  +{formatCount(file.additions)}
+                </span>
+                <span className="text-[13px] font-semibold text-[#ff5c6a]">
+                  −{formatCount(file.deletions)}
+                </span>
                 {status !== "unviewed" && (
                   <span
                     className={`text-[13px] ${status === "viewed" ? "text-[#719bff]" : "text-[#f2c464]"}`}

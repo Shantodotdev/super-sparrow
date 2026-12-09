@@ -118,8 +118,8 @@ export function ReviewHeader({
           {pull.head_ref} → {pull.base_ref}
         </code>
         <span className="flex items-center gap-2.5 font-medium">
-          <span className="text-[#65dca4]">+{formatCount(pull.additions)}</span>
-          <span className="text-[#ff9ea6]">−{formatCount(pull.deletions)}</span>
+          <span className="font-semibold text-[#2ee68a]">+{formatCount(pull.additions)}</span>
+          <span className="font-semibold text-[#ff5c6a]">−{formatCount(pull.deletions)}</span>
         </span>
         <span>
           {formatCount(filesCount)} file{filesCount === 1 ? "" : "s"}
@@ -128,7 +128,7 @@ export function ReviewHeader({
           <Link
             to="/$projectSlug/issues/$issue"
             params={{ projectSlug, issue: pull.issue_key }}
-            className="font-medium text-[#85a9ff] hover:text-[#d2e0ff]"
+            className="font-semibold text-[#4d8dff] hover:text-[#9cc0ff]"
           >
             {pull.issue_key}
           </Link>

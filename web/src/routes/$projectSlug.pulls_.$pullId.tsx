@@ -184,6 +184,9 @@ function PullRequestReviewPage() {
     );
   }
   const data = review.data;
+  const linkedIssue = data.pull_request.issue_key
+    ? { issueKey: data.pull_request.issue_key, pullNumber: data.pull_request.number, filed }
+    : undefined;
 
   return (
     <div className="pr-review flex min-h-0 flex-1 flex-col bg-[#08090b]">
@@ -202,7 +205,7 @@ function PullRequestReviewPage() {
             role="tab"
             aria-selected={!conversation}
             className={tabClass}
-            onClick={() => void navigate({ search: { file: search.file }, replace: true })}
+            onClick={() => void navigate({ search: { file: search.file } })}
           >
             Files <span className="text-[#9aa6b8]">{sorted.length}</span>
           </button>
@@ -211,11 +214,12 @@ function PullRequestReviewPage() {
             role="tab"
             aria-selected={conversation}
             className={tabClass}
-            onClick={() =>
-              void navigate({ search: { file: search.file, view: "conversation" }, replace: true })
-            }
+            onClick={() => void navigate({ search: { file: search.file, view: "conversation" } })}
           >
-            Conversation <span className="text-[#9aa6b8]">{data.detail.comments.length}</span>
+            Conversation{" "}
+            <span className="text-[#9aa6b8]">
+              {data.detail.comments.length + data.detail.threads.length}
+            </span>
           </button>
         </div>
         {!conversation && (
@@ -232,7 +236,12 @@ function PullRequestReviewPage() {
       </div>
 
       {conversation ? (
-        <Conversation review={data} writes={writes} access={access} />
+        <Conversation
+          review={data}
+          writes={writes}
+          access={access}
+          onOpenFile={(path) => void navigate({ search: { file: path } })}
+        />
       ) : (
         <div className="relative flex min-h-0 flex-1">
           <aside
@@ -303,15 +312,7 @@ function PullRequestReviewPage() {
                   writes={writes}
                   access={access}
                   active={!finderOpen}
-                  linkedIssue={
-                    data.pull_request.issue_key
-                      ? {
-                          issueKey: data.pull_request.issue_key,
-                          pullNumber: data.pull_request.number,
-                          filed,
-                        }
-                      : undefined
-                  }
+                  linkedIssue={linkedIssue}
                 />
               </>
             ) : (
@@ -373,8 +374,8 @@ function FileHeader({
         )}
       </h2>
       <span className="text-[13.5px]">
-        <span className="text-[#65dca4]">+{formatCount(file.additions)}</span>{" "}
-        <span className="text-[#f2a9ae]">−{formatCount(file.deletions)}</span>
+        <span className="font-semibold text-[#2ee68a]">+{formatCount(file.additions)}</span>{" "}
+        <span className="font-semibold text-[#ff5c6a]">−{formatCount(file.deletions)}</span>
       </span>
       <button
         type="button"

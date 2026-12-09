@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Bot, CheckCircle2, ChevronDown, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { findingStatusLabel, severityDot } from "../../lib/finding-status";
 import { formatRelative, webUrl } from "../../lib/format";
@@ -14,6 +14,9 @@ import type { Finding } from "../../lib/types";
 /** The pull request's linked issue, and the findings already filed from its threads. */
 export type LinkedIssue = { issueKey: string; pullNumber: number; filed: Map<string, Finding> };
 
+/** How a thread shows in the conversation: its file as the title, then the code it is on. */
+export type ThreadCard = { title: ReactNode; code: ReactNode; onViewInDiff: () => void };
+
 const iconButton =
   "grid place-items-center rounded-lg border-0 bg-transparent p-1.5 text-[#a7b3c5] hover:bg-[#222833] hover:text-white";
 const quietButton =
@@ -23,6 +26,7 @@ const quietButton =
  * A GitHub review thread in the diff. Resolved threads, and those already filed as a finding,
  * start folded to one line. `location` names where the thread sits when it is not shown at its
  * line. With `linkedIssue`, the thread can be filed as a finding on the pull request's issue.
+ * With `card`, as in the conversation, it starts open under its file and code, at full width.
  */
 export function Thread({
   thread,
@@ -30,16 +34,18 @@ export function Thread({
   access,
   location,
   linkedIssue,
+  card,
 }: {
   thread: ReviewThread;
   writes: GitHubWrites;
   access: WriteAccess;
   location?: string;
   linkedIssue?: LinkedIssue;
+  card?: ThreadCard;
 }) {
   const finding = linkedIssue?.filed.get(thread.id);
   const [choice, setChoice] = useState<boolean | null>(null);
-  const open = choice ?? (!thread.is_resolved && !finding);
+  const open = choice ?? (!!card || (!thread.is_resolved && !finding));
   const [filing, setFiling] = useState(false);
   const [replying, setReplying] = useState(false);
   const [reply, setReply] = useState("");
@@ -74,10 +80,9 @@ export function Thread({
     </>
   );
 
-  const shell =
-    "my-1.5 max-w-[760px] overflow-hidden rounded-xl border border-[#262c37] bg-[#12151b] font-sans";
+  const shell = `${card ? "" : "my-1.5 max-w-[760px]"} overflow-hidden rounded-xl border border-[#262c37] bg-[#12151b] font-sans`;
 
-  if (!open) {
+  if (!open && !card) {
     return (
       <section aria-label={`Thread by ${name}`} className={shell}>
         <button
@@ -103,102 +108,132 @@ export function Thread({
 
   return (
     <section aria-label={`Thread by ${name}`} className={shell}>
-      <button
-        type="button"
-        aria-expanded={true}
-        title="Fold thread"
-        className="flex w-full flex-wrap items-center gap-2 border-0 border-b border-solid border-[#1f2530] bg-transparent px-3.5 py-2 text-left hover:bg-[#171b23]"
-        onClick={() => setChoice(false)}
-      >
-        <span className="text-[13px] font-medium text-[#a7b3c5]">
-          {thread.comments.length} comment{thread.comments.length === 1 ? "" : "s"}
-        </span>
-        {badges}
-        <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 text-[#8e9bae]" />
-      </button>
-
-      <ol className="m-0 list-none p-0 py-1">
-        {thread.comments.map((comment) => (
-          <CommentItem
-            key={comment.id}
-            comment={comment}
-            kind="review"
-            own={isOwnComment(comment, login)}
-            writes={writes}
-          />
-        ))}
-      </ol>
-
-      {filing && linkedIssue ? (
-        <ThreadFindingForm
-          thread={thread}
-          issueKey={linkedIssue.issueKey}
-          pullNumber={linkedIssue.pullNumber}
-          onClose={() => setFiling(false)}
-        />
-      ) : replying ? (
-        <div className="px-3.5 pb-3">
-          <CommentBox
-            value={reply}
-            onChange={setReply}
-            placeholder="Reply…"
-            submitLabel="Reply"
-            pending={writes.reply.isPending && writes.reply.variables?.commentId === first?.id}
-            disabledReason={disabledReason}
-            onCancel={() => setReplying(false)}
-            onSubmit={() =>
-              first &&
-              writes.reply.mutate(
-                { commentId: first.id, body: reply },
-                {
-                  onSuccess: () => {
-                    setReply("");
-                    setReplying(false);
-                  },
-                },
-              )
-            }
-          />
+      {card ? (
+        <div className="flex items-center gap-2 pr-2">
+          <button
+            type="button"
+            aria-expanded={open}
+            title={open ? "Fold thread" : "Show thread"}
+            className="flex min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent px-3.5 py-2.5 text-left hover:bg-[#171b23]"
+            onClick={() => setChoice(!open)}
+          >
+            {open ? (
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-[#8e9bae]" />
+            ) : (
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[#8e9bae]" />
+            )}
+            {card.title}
+            {badges}
+          </button>
+          <button type="button" className={quietButton} onClick={card.onViewInDiff}>
+            View in diff
+          </button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-1.5 px-3.5 pb-3">
-          <button
-            type="button"
-            className="min-w-40 flex-1 rounded-full border border-[#2a313d] bg-[#0d0f12] px-4 py-1.5 text-left text-[13px] text-[#8e9bae] hover:border-[#3a4454] hover:text-white"
-            onClick={() => setReplying(true)}
-          >
-            Reply…
-          </button>
-          <button
-            type="button"
-            className={quietButton}
-            disabled={!access.ready || writes.resolve.isPending}
-            title={disabledReason ?? undefined}
-            onClick={() =>
-              writes.resolve.mutate({ threadId: thread.id, resolved: !thread.is_resolved })
-            }
-          >
-            <ButtonContent
-              pending={writes.resolve.isPending && writes.resolve.variables?.threadId === thread.id}
-            >
-              <CheckCircle2 aria-hidden="true" className="size-4" />
-              {thread.is_resolved ? "Unresolve" : "Resolve"}
-            </ButtonContent>
-          </button>
-          {linkedIssue && !finding && (
-            <button
-              type="button"
-              className={quietButton}
-              title={`File this thread as a finding on ${linkedIssue.issueKey}`}
-              onClick={() => {
-                setChoice(true);
-                setFiling(true);
-              }}
-            >
-              <Bot aria-hidden="true" className="size-4" /> Create finding
-            </button>
+        <button
+          type="button"
+          aria-expanded={true}
+          title="Fold thread"
+          className="flex w-full flex-wrap items-center gap-2 border-0 border-b border-solid border-[#1f2530] bg-transparent px-3.5 py-2 text-left hover:bg-[#171b23]"
+          onClick={() => setChoice(false)}
+        >
+          <span className="text-[13px] font-medium text-[#a7b3c5]">
+            {thread.comments.length} comment{thread.comments.length === 1 ? "" : "s"}
+          </span>
+          {badges}
+          <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 text-[#8e9bae]" />
+        </button>
+      )}
+
+      {open && (
+        <>
+          {card?.code}
+          <ol className="m-0 list-none p-0 py-1">
+            {thread.comments.map((comment) => (
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                kind="review"
+                own={isOwnComment(comment, login)}
+                writes={writes}
+              />
+            ))}
+          </ol>
+
+          {filing && linkedIssue ? (
+            <ThreadFindingForm
+              thread={thread}
+              issueKey={linkedIssue.issueKey}
+              pullNumber={linkedIssue.pullNumber}
+              onClose={() => setFiling(false)}
+            />
+          ) : replying ? (
+            <div className="px-3.5 pb-3">
+              <CommentBox
+                value={reply}
+                onChange={setReply}
+                placeholder="Reply…"
+                submitLabel="Reply"
+                pending={writes.reply.isPending && writes.reply.variables?.commentId === first?.id}
+                disabledReason={disabledReason}
+                onCancel={() => setReplying(false)}
+                onSubmit={() =>
+                  first &&
+                  writes.reply.mutate(
+                    { commentId: first.id, body: reply },
+                    {
+                      onSuccess: () => {
+                        setReply("");
+                        setReplying(false);
+                      },
+                    },
+                  )
+                }
+              />
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5 px-3.5 pb-3">
+              <button
+                type="button"
+                className="min-w-40 flex-1 rounded-full border border-[#2a313d] bg-[#0d0f12] px-4 py-1.5 text-left text-[13px] text-[#8e9bae] hover:border-[#3a4454] hover:text-white"
+                onClick={() => setReplying(true)}
+              >
+                Reply…
+              </button>
+              <button
+                type="button"
+                className={quietButton}
+                disabled={!access.ready || writes.resolve.isPending}
+                title={disabledReason ?? undefined}
+                onClick={() =>
+                  writes.resolve.mutate({ threadId: thread.id, resolved: !thread.is_resolved })
+                }
+              >
+                <ButtonContent
+                  pending={
+                    writes.resolve.isPending && writes.resolve.variables?.threadId === thread.id
+                  }
+                >
+                  <CheckCircle2 aria-hidden="true" className="size-4" />
+                  {thread.is_resolved ? "Unresolve" : "Resolve"}
+                </ButtonContent>
+              </button>
+              {linkedIssue && !finding && (
+                <button
+                  type="button"
+                  className={quietButton}
+                  title={`File this thread as a finding on ${linkedIssue.issueKey}`}
+                  onClick={() => {
+                    setChoice(true);
+                    setFiling(true);
+                  }}
+                >
+                  <Bot aria-hidden="true" className="size-4" /> Create finding
+                </button>
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
     </section>
   );

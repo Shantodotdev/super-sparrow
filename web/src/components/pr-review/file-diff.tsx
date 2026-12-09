@@ -98,8 +98,8 @@ export function FileDiff(props: Props) {
       <Notice>
         <span>
           This file is generated, a lockfile, or very large, so its diff is folded (
-          <span className="text-[#65dca4]">+{formatCount(file.additions)}</span>{" "}
-          <span className="text-[#f2a9ae]">−{formatCount(file.deletions)}</span>).
+          <span className="font-semibold text-[#2ee68a]">+{formatCount(file.additions)}</span>{" "}
+          <span className="font-semibold text-[#ff5c6a]">−{formatCount(file.deletions)}</span>).
         </span>
         <button
           type="button"

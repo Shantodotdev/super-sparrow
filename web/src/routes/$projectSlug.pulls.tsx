@@ -163,7 +163,7 @@ function PullRequestRow({
             <Link
               to="/$projectSlug/issues/$issue"
               params={{ projectSlug, issue: pull.issue_key }}
-              className="border-0 bg-none p-0 text-[15px] text-[#719bff] hover:text-[#d2e0ff]"
+              className="border-0 bg-none p-0 text-[15px] font-semibold text-[#4d8dff] hover:text-[#9cc0ff]"
             >
               {pull.issue_key}
             </Link>
@@ -180,8 +180,8 @@ function PullRequestRow({
             {pull.head_ref} → {pull.base_ref}
           </code>
           <span>
-            <span className="text-[#65dca4]">+{formatCount(pull.additions)}</span>{" "}
-            <span className="text-[#f2a9ae]">−{formatCount(pull.deletions)}</span>
+            <span className="font-semibold text-[#2ee68a]">+{formatCount(pull.additions)}</span>{" "}
+            <span className="font-semibold text-[#ff5c6a]">−{formatCount(pull.deletions)}</span>
           </span>
           {pull.requested_reviewers.length > 0 && (
             <span>

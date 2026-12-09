@@ -25,6 +25,7 @@ export type ReviewThread = {
   is_resolved: boolean;
   is_outdated: boolean;
   comments: ReviewComment[];
+  diff_hunk: string;
 };
 
 export type PullRequestCheck = {
@@ -221,4 +222,34 @@ export function findingsByThread(
     if (threadID) filed.set(threadID, finding);
   }
   return filed;
+}
+
+export type TimelineItem =
+  | { kind: "comment"; at: string; comment: ReviewComment }
+  | { kind: "review"; at: string; review: PullRequestReviewSummary }
+  | { kind: "thread"; at: string; thread: ReviewThread };
+
+/**
+ * The conversation, newest first: general comments, line comment threads placed by their latest
+ * reply, and reviews. GitHub wraps every single line comment in a "commented"
+ * review with no text; those are left out.
+ */
+export function conversationTimeline(detail: PullRequestDetail): TimelineItem[] {
+  const items: TimelineItem[] = [
+    ...detail.comments.map((comment): TimelineItem => ({
+      kind: "comment",
+      at: comment.created_at,
+      comment,
+    })),
+    ...detail.reviews
+      .filter((review) => review.state !== "commented" || review.body.trim())
+      .map((review): TimelineItem => ({ kind: "review", at: review.submitted_at, review })),
+    ...detail.threads.map((thread): TimelineItem => ({
+      kind: "thread",
+      at: thread.comments.at(-1)?.created_at ?? "",
+      thread,
+    })),
+  ];
+
+  return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
