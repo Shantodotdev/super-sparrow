@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { MessageSquarePlus } from "lucide-react";
+import { ChevronsDownUp, ChevronsUpDown, MessageSquarePlus } from "lucide-react";
 import {
   contextLines,
   skipGaps,
@@ -17,6 +17,7 @@ import { isNoisyFile } from "../../lib/pr-file-utils";
 import {
   closeComposer,
   draftKey,
+  expandGap,
   openComposer,
   setDraft,
   setFocusedRow,
@@ -44,10 +45,12 @@ import { FindingNote } from "./finding-note";
 import { Thread, type LinkedIssue } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
+const EXPAND_STEP = 20;
 const MIN_SPLIT_WIDTH = 780;
 
 const rowHeights: Record<DiffRow["type"], number> = {
   hunk: 34,
+  gap: 34,
   line: 22,
   split: 22,
   threads: 160,
@@ -76,8 +79,9 @@ type Props = {
 };
 
 /**
- * One whole file's diff as a virtual list: changed and unchanged lines, GitHub threads, agent
- * findings, and the comment composer, in unified or split layout. Owns the line cursor's shortcuts.
+ * One file's diff as a virtual list: the changed hunks with expandable context, or the whole file
+ * when asked, with GitHub threads, agent findings, and the comment composer, in unified or split
+ * layout. Owns the line cursor's shortcuts.
  */
 export function FileDiff(props: Props) {
   const { file } = props;
@@ -118,6 +122,8 @@ function LoadedDiff({
   const client = useQueryClient();
   const diffMode = useReviewStore(store, (state) => state.diffMode);
   const wrapLines = useReviewStore(store, (state) => state.wrapLines);
+  const fullFile = useReviewStore(store, (state) => state.fullFile);
+  const expanded = useReviewStore(store, (state) => state.expandedGaps[file.sha]);
   const hideWhitespace = useReviewStore(store, (state) => state.hideWhitespace);
   const composer = useReviewStore(store, (state) => state.composer);
   const focusedRow = useReviewStore(store, (state) => state.focusedRow);
@@ -201,9 +207,11 @@ function LoadedDiff({
   });
 
   useEffect(() => {
-    for (const item of neighbours) {
-      if (needsContext(item) && !item.binary && !isNoisyFile(item)) {
-        void client.prefetchQuery(contextQuery(item));
+    if (fullFile) {
+      for (const item of neighbours) {
+        if (needsContext(item) && !item.binary && !isNoisyFile(item)) {
+          void client.prefetchQuery(contextQuery(item));
+        }
       }
     }
     prewarm(
@@ -213,8 +221,13 @@ function LoadedDiff({
     );
   }, [neighbours]);
 
-  const context = useQuery({ ...contextQuery(file), enabled: needsContext(file) });
-  const loading = diff.isPending || (needsContext(file) && context.isPending);
+  // The file's text is only needed to show the whole file or to expand the lines between hunks.
+  const wantsContext = fullFile || (!!expanded && Object.keys(expanded).length > 0);
+  const context = useQuery({
+    ...contextQuery(file),
+    enabled: needsContext(file) && wantsContext,
+  });
+  const loading = diff.isPending || (fullFile && needsContext(file) && context.isPending);
 
   const lineThreads = threads.filter(
     (thread) => thread.subject_type === "line" && !thread.is_outdated && thread.line !== null,
@@ -247,9 +260,11 @@ function LoadedDiff({
       hunks: diff.data.hunks,
       gaps,
       mode: layout,
-      contextFor: (gap: Gap) => {
-        if (!full || gap.count === null) return null;
-        return contextLines(null, full.text, gap, 0, gap.count).map((line) => ({
+      expanded: expanded ?? {},
+      full: fullFile,
+      contextFor: (gap: Gap, from: number, to: number) => {
+        if (!full) return null;
+        return contextLines(null, full.text, gap, from, to).map((line) => ({
           ...line,
           tokens: full.tokens?.[line.newLine! - 1] ?? line.tokens,
         }));
@@ -341,6 +356,17 @@ function LoadedDiff({
           <div className="flex h-[34px] items-center bg-[#111a2b] px-3 font-mono text-[13px] text-[#7f9bd6]">
             {row.header}
           </div>
+        );
+      case "gap":
+        return (
+          <GapRow
+            hidden={row.hidden}
+            canExpand={file.status !== "removed"}
+            onExpand={(edge) => expandGap(store, file.sha, row.gap.beforeHunk, edge, EXPAND_STEP)}
+            onExpandAll={() =>
+              expandGap(store, file.sha, row.gap.beforeHunk, "top", Number.POSITIVE_INFINITY)
+            }
+          />
         );
       case "line":
         return (
@@ -467,7 +493,7 @@ function LoadedDiff({
           role="alert"
           className="border-b border-[#3a3018] bg-[#1d190e] px-4 py-1.5 text-[13px] text-[#f2c464]"
         >
-          Only the changed parts are shown. {context.error.message}
+          Could not load the rest of the file. {context.error.message}
         </div>
       )}
       <div
@@ -525,6 +551,57 @@ function Wide({
       style={sideways && width ? { width } : undefined}
     >
       <div className="max-w-[880px]">{children}</div>
+    </div>
+  );
+}
+
+function GapRow({
+  hidden,
+  canExpand,
+  onExpand,
+  onExpandAll,
+}: {
+  hidden: number | null;
+  canExpand: boolean;
+  onExpand: (edge: "top" | "bottom") => void;
+  onExpandAll: () => void;
+}) {
+  return (
+    <div className="flex h-[34px] items-center gap-2 bg-[#0f1216] px-3 text-[13px] text-[#9aa6b8]">
+      {canExpand ? (
+        <>
+          <button
+            type="button"
+            aria-label="Show lines above"
+            title="Show 20 lines above"
+            className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#eef2f8]"
+            onClick={() => onExpand("bottom")}
+          >
+            <ChevronsUpDown aria-hidden="true" className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Show lines below"
+            title="Show 20 lines below"
+            className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#eef2f8]"
+            onClick={() => onExpand("top")}
+          >
+            <ChevronsDownUp aria-hidden="true" className="size-4" />
+          </button>
+        </>
+      ) : null}
+      <span>
+        {hidden === null ? "More lines" : `${hidden} hidden line${hidden === 1 ? "" : "s"}`}
+      </span>
+      {canExpand && (hidden === null || hidden > EXPAND_STEP) ? (
+        <button
+          type="button"
+          className="rounded border-0 bg-transparent px-1.5 py-0.5 text-[13px] text-[#8fb0e8] hover:bg-[#1b2027] hover:text-[#c9dafb]"
+          onClick={onExpandAll}
+        >
+          Show all
+        </button>
+      ) : null}
     </div>
   );
 }

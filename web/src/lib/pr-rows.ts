@@ -1,11 +1,12 @@
 import { splitRows, type DiffLine, type Gap, type Hunk } from "./pr-diff";
-import type { Composer, DiffMode, DiffSide } from "./pr-review-store";
+import type { Composer, DiffMode, DiffSide, ExpandedGap } from "./pr-review-store";
 import type { ReviewThread } from "./pull-request-review";
 import type { Finding } from "./types";
 
 /** One row of the virtual diff list. */
 export type DiffRow =
   | { type: "hunk"; key: string; header: string }
+  | { type: "gap"; key: string; gap: Gap; hidden: number | null }
   | { type: "line"; key: string; line: DiffLine }
   | { type: "split"; key: string; left: DiffLine | null; right: DiffLine | null }
   | { type: "threads"; key: string; threads: ReviewThread[] }
@@ -16,8 +17,11 @@ export type RowInput = {
   hunks: Hunk[];
   gaps: Gap[];
   mode: DiffMode;
-  /** The unchanged lines of a gap between hunks; null when the file's text is unavailable. */
-  contextFor: (gap: Gap) => DiffLine[] | null;
+  expanded: Record<number, ExpandedGap>;
+  /** Shows every unchanged line, so no gap stays hidden and hunk headers are dropped. */
+  full: boolean;
+  /** Lines revealed inside a gap, from `from` (inclusive) to `to` (exclusive); null until loaded. */
+  contextFor: (gap: Gap, from: number, to: number) => DiffLine[] | null;
   threads: ReviewThread[];
   findings: Finding[];
   composer: Composer | null;
@@ -46,9 +50,8 @@ export function rowTarget(row: DiffRow): { side: DiffSide; line: number; inHunk:
 }
 
 /**
- * Flattens hunks, the unchanged lines between them, threads, findings, and the open composer into
- * the rows of one file's diff, in reading order. Threads, findings, and the composer follow the
- * line they are on. A hunk header marks lines that could not be filled in.
+ * Flattens hunks, expanded context, threads, findings, and the open composer into the rows of one
+ * file's diff, in reading order. Threads, findings, and the composer follow the line they are on.
  */
 export function buildRows(input: RowInput): DiffRow[] {
   const rows: DiffRow[] = [];
@@ -112,20 +115,40 @@ export function buildRows(input: RowInput): DiffRow[] {
     });
   };
 
-  const gapsBefore = new Map(input.gaps.map((gap) => [gap.beforeHunk, gap]));
-  const fillGap = (index: number): boolean => {
-    const gap = gapsBefore.get(index);
-    if (!gap) return true;
-    const lines = input.contextFor(gap);
-    if (lines) pushLines(lines, `g${index}`);
-    return lines !== null;
+  // Adds a gap's revealed lines around a "hidden lines" row; reports whether the row was added.
+  const pushGap = (gap: Gap): boolean => {
+    const count = gap.count;
+    const wanted =
+      input.full && count !== null
+        ? { top: count, bottom: 0 }
+        : (input.expanded[gap.beforeHunk] ?? { top: 0, bottom: 0 });
+    const top = count === null ? 0 : Math.min(wanted.top, count);
+    const bottom = count === null ? 0 : Math.min(wanted.bottom, count - top);
+
+    // Lines come from the file's text, which may still be loading; the row counts what is shown.
+    const above = top > 0 ? input.contextFor(gap, 0, top) : null;
+    const below =
+      bottom > 0 && count !== null ? input.contextFor(gap, count - bottom, count) : null;
+    const hidden = count === null ? null : count - (above ? top : 0) - (below ? bottom : 0);
+
+    if (above) pushLines(above, `g${gap.beforeHunk}t`);
+    const row = hidden === null || hidden > 0;
+    if (row) rows.push({ type: "gap", key: `gap:${gap.beforeHunk}`, gap, hidden });
+    if (below) pushLines(below, `g${gap.beforeHunk}b`);
+    return row;
   };
 
+  const gapsBefore = new Map(input.gaps.map((gap) => [gap.beforeHunk, gap]));
   input.hunks.forEach((hunk, index) => {
-    if (!fillGap(index)) rows.push({ type: "hunk", key: `h:${index}`, header: hunk.header });
+    const gap = gapsBefore.get(index);
+    const separated = gap ? pushGap(gap) : false;
+    if (!input.full || separated) {
+      rows.push({ type: "hunk", key: `h:${index}`, header: hunk.header });
+    }
     pushLines(hunk.lines, `h${index}`);
   });
-  fillGap(input.hunks.length);
+  const trailing = gapsBefore.get(input.hunks.length);
+  if (trailing) pushGap(trailing);
 
   return rows;
 }
@@ -157,7 +180,7 @@ export function changeRowIndexes(rows: DiffRow[]): number[] {
   const indexes: number[] = [];
   let inChange = false;
   rows.forEach((row, index) => {
-    if (row.type === "hunk") inChange = false;
+    if (row.type === "hunk" || row.type === "gap") inChange = false;
     if (row.type !== "line" && row.type !== "split") return;
     const lines = row.type === "line" ? [row.line] : [row.left, row.right];
     const changed = lines.some((line) => line !== null && line.kind !== "context");

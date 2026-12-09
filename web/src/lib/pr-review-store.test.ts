@@ -4,7 +4,9 @@ import {
   closeComposer,
   createReviewStore,
   draftKey,
+  expandGap,
   openComposer,
+  setFullFile,
   setDiffMode,
   setDraft,
   setFocusedRow,
@@ -95,5 +97,20 @@ describe("review store", () => {
     expect(createReviewStore("p1").getState().drafts).toEqual({});
     closeComposer(store);
     expect(store.getState().composer).toBeNull();
+  });
+
+  test("expands gaps immutably and remembers the full file choice", () => {
+    const store = createReviewStore("p1");
+    const gaps = store.getState().expandedGaps;
+
+    expandGap(store, "sha", 1, "top", 20);
+    expandGap(store, "sha", 1, "top", 20);
+    expandGap(store, "sha", 1, "bottom", 5);
+    expect(store.getState().expandedGaps.sha?.[1]).toEqual({ top: 40, bottom: 5 });
+    expect(gaps.sha).toBeUndefined();
+
+    expect(store.getState().fullFile).toBe(false);
+    setFullFile(store, true);
+    expect(store.getState().fullFile).toBe(true);
   });
 });

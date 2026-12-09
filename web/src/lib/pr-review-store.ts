@@ -18,6 +18,8 @@ export type Composer = {
   subjectType: "line" | "file";
 };
 
+export type ExpandedGap = { top: number; bottom: number };
+
 export type ReviewState = {
   diffMode: DiffMode;
   wrapLines: boolean;
@@ -27,6 +29,8 @@ export type ReviewState = {
   selection: LineSelection | null;
   composer: Composer | null;
   drafts: Record<string, string>;
+  expandedGaps: Record<string, Record<number, ExpandedGap>>;
+  fullFile: boolean;
 };
 
 export type ReviewStore = {
@@ -38,6 +42,7 @@ export type ReviewStore = {
 
 const DIFF_MODE_KEY = "sparrow.pr.diffMode";
 const WRAP_LINES_KEY = "sparrow.pr.wrapLines";
+const FULL_FILE_KEY = "sparrow.pr.fullFile";
 const HIDE_WHITESPACE_KEY = "sparrow.pr.hideWhitespace";
 const HIDE_VIEWED_KEY = "sparrow.pr.hideViewed";
 
@@ -114,6 +119,8 @@ export function createReviewStore(pullId: string): ReviewStore {
     selection: null,
     composer: null,
     drafts: readDrafts(pullId),
+    expandedGaps: {},
+    fullFile: readItem("localStorage", FULL_FILE_KEY) === "true",
   };
 
   return {
@@ -219,4 +226,31 @@ export function setDraft(store: ReviewStore, key: string, text: string): void {
 
 export function clearDraft(store: ReviewStore, key: string): void {
   setDraft(store, key, "");
+}
+
+/** Reveals `amount` more lines at the top or bottom of a gap (by gap index) in the file with the given blob SHA. */
+export function expandGap(
+  store: ReviewStore,
+  fileSha: string,
+  gapIndex: number,
+  edge: "top" | "bottom",
+  amount: number,
+): void {
+  store.setState((state) => {
+    const forFile = state.expandedGaps[fileSha] ?? {};
+    const current = forFile[gapIndex] ?? { top: 0, bottom: 0 };
+
+    return {
+      ...state,
+      expandedGaps: {
+        ...state.expandedGaps,
+        [fileSha]: { ...forFile, [gapIndex]: { ...current, [edge]: current[edge] + amount } },
+      },
+    };
+  });
+}
+
+export function setFullFile(store: ReviewStore, fullFile: boolean): void {
+  writeItem("localStorage", FULL_FILE_KEY, String(fullFile));
+  store.setState((state) => (state.fullFile === fullFile ? state : { ...state, fullFile }));
 }

@@ -6,7 +6,9 @@ import {
   CircleDashed,
   CircleX,
   Columns2,
+  Diff,
   ExternalLink,
+  FileText,
   GitMerge,
   Keyboard,
   PanelLeft,
@@ -27,6 +29,7 @@ import {
 } from "../../lib/pull-request-review";
 import {
   setDiffMode,
+  setFullFile,
   toggleHideViewed,
   toggleHideWhitespace,
   toggleWrapLines,
@@ -215,6 +218,7 @@ export function ReviewToolbar({
   onOpenFinder: () => void;
 }) {
   const diffMode = useReviewStore(store, (state) => state.diffMode);
+  const fullFile = useReviewStore(store, (state) => state.fullFile);
   const [helpOpen, setHelpOpen] = useState(false);
   const layouts = [
     { mode: "unified", label: "Unified", Icon: Rows3, title: "Unified (X)" },
@@ -260,6 +264,33 @@ export function ReviewToolbar({
           >
             <Icon aria-hidden="true" className="size-4" />
             <span className="max-[1280px]:sr-only">{label}</span>
+          </button>
+        ))}
+      </div>
+      <div
+        role="group"
+        aria-label="Lines shown"
+        className="inline-flex gap-[2px] rounded-[12px] border border-[#2a2f39] p-[2px]"
+      >
+        {[
+          {
+            full: false,
+            label: "Changes",
+            Icon: Diff,
+            title: "Changed lines with a little context",
+          },
+          { full: true, label: "Full file", Icon: FileText, title: "Every line of the file" },
+        ].map(({ full, label, Icon, title }) => (
+          <button
+            key={label}
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-3 py-1 text-[13px] text-[#b6c2d3] hover:text-white aria-pressed:bg-[#222b40] aria-pressed:text-white"
+            aria-pressed={fullFile === full}
+            onClick={() => setFullFile(store, full)}
+            title={title}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            <span className="max-[1500px]:sr-only">{label}</span>
           </button>
         ))}
       </div>

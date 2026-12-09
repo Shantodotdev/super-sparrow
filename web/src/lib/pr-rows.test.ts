@@ -45,6 +45,8 @@ const input = (overrides: Partial<RowInput> = {}): RowInput => {
     hunks,
     gaps: skipGaps(hunks, null),
     mode: "unified",
+    expanded: {},
+    full: false,
     contextFor: () => null,
     threads: [],
     findings: [],
@@ -54,15 +56,25 @@ const input = (overrides: Partial<RowInput> = {}): RowInput => {
 };
 
 describe("buildRows", () => {
-  test("marks unfilled lines with a hunk header", () => {
+  test("puts the leading gap, hunk header, and lines in order", () => {
     const rows = buildRows(input());
-    expect(rows.map((row) => row.type)).toEqual(["hunk", "line", "line", "line", "line", "line"]);
+    expect(rows.map((row) => row.type)).toEqual([
+      "gap",
+      "hunk",
+      "line",
+      "line",
+      "line",
+      "line",
+      "line",
+      "gap",
+    ]);
   });
 
   test("attaches threads after the line on their side", () => {
     const rows = buildRows(input({ threads: [thread("LEFT", 11), thread("RIGHT", 12)] }));
     const types = rows.map((row) => (row.type === "line" ? `${row.line.kind}` : row.type));
     expect(types).toEqual([
+      "gap",
       "hunk",
       "context",
       "del",
@@ -71,6 +83,7 @@ describe("buildRows", () => {
       "add",
       "threads",
       "context",
+      "gap",
     ]);
   });
 
@@ -100,22 +113,45 @@ describe("buildRows", () => {
     expect(before.type === "split" && before.right?.newLine).toBe(11);
   });
 
-  test("fills the unchanged lines around hunks and drops the header", () => {
+  test("shows expanded context once the gap's text is loaded", () => {
     const hunks = parsePatch(patch);
     const rows = buildRows(
       input({
         hunks,
         gaps: skipGaps(hunks, 20),
-        contextFor: (gap) =>
-          Array.from({ length: gap.count! }, (_, index) => ({
+        expanded: { 0: { top: 0, bottom: 2 } },
+        contextFor: (gap, from, to) =>
+          Array.from({ length: to - from }, (_, index) => ({
             kind: "context" as const,
-            oldLine: gap.oldStart + index,
-            newLine: gap.newStart + index,
+            oldLine: gap.oldStart + from + index,
+            newLine: gap.newStart + from + index,
             text: "ctx",
             tokens: [],
             inHunk: false,
           })),
       }),
+    );
+    expect(rows.slice(0, 4).map((row) => row.type)).toEqual(["gap", "line", "line", "hunk"]);
+    const gap = rows[0]!;
+    expect(gap.type === "gap" && gap.hidden).toBe(7);
+  });
+});
+
+describe("full file", () => {
+  const context = (gap: { oldStart: number; newStart: number }, from: number, to: number) =>
+    Array.from({ length: to - from }, (_, index) => ({
+      kind: "context" as const,
+      oldLine: gap.oldStart + from + index,
+      newLine: gap.newStart + from + index,
+      text: "ctx",
+      tokens: [],
+      inHunk: false,
+    }));
+
+  test("fills every gap and drops the hunk header", () => {
+    const hunks = parsePatch(patch);
+    const rows = buildRows(
+      input({ hunks, gaps: skipGaps(hunks, 20), full: true, contextFor: context }),
     );
     expect(rows.every((row) => row.type === "line")).toBe(true);
     const numbers = rows.flatMap((row) =>
@@ -123,6 +159,14 @@ describe("buildRows", () => {
     );
     expect(numbers).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
     expect(changeRowIndexes(rows)).toEqual([10]);
+  });
+
+  test("keeps the gap row and header while the file's text is unavailable", () => {
+    const hunks = parsePatch(patch);
+    const rows = buildRows(input({ hunks, gaps: skipGaps(hunks, 20), full: true }));
+    expect(rows.slice(0, 2).map((row) => row.type)).toEqual(["gap", "hunk"]);
+    const gap = rows[0]!;
+    expect(gap.type === "gap" && gap.hidden).toBe(9);
   });
 });
 
