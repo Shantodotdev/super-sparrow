@@ -1,10 +1,11 @@
 import type { PullRequestFile, ViewedFile } from "./pr-diff";
-import type { PullRequest } from "./types";
+import type { Finding, PullRequest } from "./types";
 
 export type ReviewComment = {
   id: number;
   node_id: string;
   author_login: string;
+  author_name: string;
   author_avatar_url: string;
   body: string;
   created_at: string;
@@ -36,6 +37,8 @@ export type PullRequestCheck = {
 export type PullRequestReviewSummary = {
   id: number;
   author_login: string;
+  author_name: string;
+  author_avatar_url: string;
   state: string;
   body: string;
   submitted_at: string;
@@ -44,7 +47,10 @@ export type PullRequestReviewSummary = {
 
 export type MergeMethod = "merge" | "squash" | "rebase";
 
+export type GitHubAuthor = { login: string; name: string; avatar_url: string };
+
 export type PullRequestDetail = {
+  author: GitHubAuthor;
   body: string;
   base_sha: string;
   head_sha: string;
@@ -189,6 +195,30 @@ export function findingTitleFromThread(thread: ReviewThread): string {
 /** The thread's comments as a finding's problem text, each under its author's login. */
 export function findingProblemFromThread(thread: ReviewThread): string {
   return thread.comments
-    .map((comment) => `@${comment.author_login} on GitHub:\n\n${comment.body.trim()}`)
+    .map(
+      (comment) =>
+        `${comment.author_name || `@${comment.author_login}`} on GitHub:\n\n${comment.body.trim()}`,
+    )
     .join("\n\n---\n\n");
+}
+
+/**
+ * The findings filed from review threads, by thread ID: such a finding's evidence is the link to
+ * one of the thread's comments. The thread then shows it instead of the diff showing both.
+ */
+export function findingsByThread(
+  threads: ReviewThread[],
+  findings: Finding[],
+): Map<string, Finding> {
+  const threadByUrl = new Map<string, string>();
+  for (const thread of threads) {
+    for (const comment of thread.comments) threadByUrl.set(comment.html_url, thread.id);
+  }
+
+  const filed = new Map<string, Finding>();
+  for (const finding of findings) {
+    const threadID = threadByUrl.get(finding.evidence.trim());
+    if (threadID) filed.set(threadID, finding);
+  }
+  return filed;
 }

@@ -8,6 +8,13 @@ export const severityLabel: Record<FindingSeverity, string> = {
   nit: "Nit",
 };
 
+/** The dot color that stands for a severity in compact views. */
+export const severityDot: Record<FindingSeverity, string> = {
+  blocking: "bg-[#ff6b76]",
+  should_fix: "bg-[#ffc94d]",
+  nit: "bg-[#a98bff]",
+};
+
 export const findingStatuses: FindingStatus[] = [
   "open",
   "fix",

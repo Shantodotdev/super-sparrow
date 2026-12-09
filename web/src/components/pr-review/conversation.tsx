@@ -3,6 +3,7 @@ import { isOwnComment, type PullRequestReview } from "../../lib/pull-request-rev
 import { formatRelative } from "../../lib/format";
 import { MarkdownView } from "../markdown-view";
 import { CommentBox } from "./comment-box";
+import { authorName, GitHubAvatar } from "./github-author";
 import { CommentItem } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
@@ -24,6 +25,7 @@ export function Conversation({
   access: WriteAccess;
 }) {
   const { detail } = review;
+  const opener = authorName(detail.author.name, detail.author.login);
   const [text, setText] = useState("");
   const login = access.ready ? access.login : null;
   // GitHub wraps every single diff comment in a "commented" review with no text; only reviews
@@ -37,8 +39,9 @@ export function Conversation({
           aria-label="Description"
           className="rounded-lg border border-[#262b34] bg-[#101317]"
         >
-          <header className="border-b border-[#1d2128] px-4 py-2 text-[14px] text-[#b6c2d3]">
-            <strong className="text-[#e3e9f2]">@{review.pull_request.author_login}</strong> opened{" "}
+          <header className="flex items-center gap-2.5 border-b border-[#1d2128] px-4 py-2.5 text-[14px] text-[#b6c2d3]">
+            <GitHubAvatar name={opener} url={detail.author.avatar_url} className="size-9" />
+            <strong className="text-white">{opener}</strong> opened{" "}
             {formatRelative(review.pull_request.opened_at)}
           </header>
           <div className="px-4 py-3">
@@ -57,7 +60,14 @@ export function Conversation({
                 key={item.id}
                 className="rounded-lg border border-[#20242b] bg-[#0d0f12] px-4 py-2.5 text-[14px] text-[#b6c2d3]"
               >
-                <strong className="text-[#e3e9f2]">@{item.author_login}</strong>{" "}
+                <GitHubAvatar
+                  name={authorName(item.author_name, item.author_login)}
+                  url={item.author_avatar_url}
+                  className="mr-2 inline-block size-8 align-middle"
+                />
+                <strong className="text-white">
+                  {authorName(item.author_name, item.author_login)}
+                </strong>{" "}
                 {reviewStateLabels[item.state] ?? item.state} · {formatRelative(item.submitted_at)}
                 {item.body.trim() && (
                   <MarkdownView

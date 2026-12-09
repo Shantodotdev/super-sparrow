@@ -42,7 +42,7 @@ import { fetchFileContent, pullRequestFileContentQuery } from "../../queries/pul
 import { useShortcutKeys } from "../shortcuts";
 import { buttonClass, CommentBox } from "./comment-box";
 import { FindingNote } from "./finding-note";
-import { Thread } from "./thread";
+import { Thread, type LinkedIssue } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 import { formatCount } from "../../lib/format";
 
@@ -76,7 +76,7 @@ type Props = {
   /** Whether keyboard shortcuts for lines apply, false while another view has the keyboard. */
   active: boolean;
   /** The pull request's linked issue, which threads can be filed on as findings. */
-  linkedIssue?: { issueKey: string; pullNumber: number };
+  linkedIssue?: LinkedIssue;
 };
 
 /**

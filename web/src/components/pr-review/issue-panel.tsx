@@ -1,18 +1,11 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { severityLabel } from "../../lib/finding-status";
-import type { FindingSeverity } from "../../lib/types";
+import { severityDot, severityLabel } from "../../lib/finding-status";
 import { issueQuery } from "../../queries/issues";
 import { issueFindingsQuery } from "../../queries/issue-resources";
 import { MarkdownView } from "../markdown-view";
 import { MaterialIcon } from "./material-icon";
-
-const severityDots: Record<FindingSeverity, string> = {
-  blocking: "bg-[#ff6b76]",
-  should_fix: "bg-[#ffc94d]",
-  nit: "bg-[#a98bff]",
-};
 
 /**
  * The linked issue beside the diff: its plan, so the code can be checked against it, and its
@@ -99,7 +92,7 @@ export function IssuePanel({
                     <span className="mt-2.5 flex items-center gap-2 text-[12.5px]">
                       <span
                         aria-hidden="true"
-                        className={`size-2 rounded-full ${severityDots[finding.severity]}`}
+                        className={`size-2 rounded-full ${severityDot[finding.severity]}`}
                       />
                       <span className="text-[#d7dfeb]">{severityLabel[finding.severity]}</span>
                       <span className="ml-auto text-[#8e9bae]">

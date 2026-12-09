@@ -56,7 +56,7 @@ export function CommentBox({
 
   return (
     <div
-      className={`rounded-lg border bg-[#0d0f12] ${focused ? "border-[#3a4a78]" : "border-[#2a2f39]"}`}
+      className={`rounded-xl border bg-[#0d0f12] ${focused ? "border-[#3a4a78]" : "border-[#2a2f39]"}`}
     >
       <textarea
         ref={field}
@@ -82,7 +82,7 @@ export function CommentBox({
         }}
         className="block max-h-120 min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 font-[inherit] text-[14px] leading-[1.55] text-[#e3e9f2] outline-none placeholder:text-[#8e9bae]"
       />
-      <div className="flex flex-wrap items-center gap-2 border-t border-[#20242b] px-2.5 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-t border-[#20242b] px-2.5 py-2 [&_button]:rounded-full [&_button]:px-2.5 [&_button]:py-[5px] [&_button]:text-[13px] [&_button]:font-medium">
         <span className="mr-auto text-[13px] text-[#a7b3c5]">
           {disabledReason ?? "Markdown supported"}
         </span>

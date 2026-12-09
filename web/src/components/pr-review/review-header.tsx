@@ -33,6 +33,7 @@ import {
 } from "../../lib/pr-review-store";
 import { FloatingMenu } from "../floating-menu";
 import { buttonClass, primaryButtonClass } from "./comment-box";
+import { authorName, GitHubAvatar } from "./github-author";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
 const stateStyles: Record<string, string> = {
@@ -99,9 +100,17 @@ export function ReviewHeader({
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-[#b6c2d3]">
-        <span>
-          {pull.repository} · @{pull.author_login}
+        <span className="flex items-center gap-2">
+          <GitHubAvatar
+            name={authorName(detail.author.name, detail.author.login)}
+            url={detail.author.avatar_url}
+            className="size-7"
+          />
+          <span className="font-medium text-white">
+            {authorName(detail.author.name, detail.author.login)}
+          </span>
         </span>
+        <span>{pull.repository}</span>
         <code className="rounded-lg bg-[#151920] px-2.5 py-1 text-[13px] text-[#e3e9f2]">
           {pull.head_ref} → {pull.base_ref}
         </code>

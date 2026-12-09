@@ -15,7 +15,7 @@ import { formatCount } from "../lib/format";
 import type { PullRequestFile } from "../lib/pr-diff";
 import { fileViewedStatus, sortFilesLikeTree } from "../lib/pr-file-utils";
 import { createReviewStore, setDiffMode, useReviewStore } from "../lib/pr-review-store";
-import { threadsByPath } from "../lib/pull-request-review";
+import { findingsByThread, threadsByPath } from "../lib/pull-request-review";
 import { useMediaQuery } from "../lib/use-media-query";
 import type { Finding } from "../lib/types";
 import { issueFindingsQuery } from "../queries/issue-resources";
@@ -107,6 +107,20 @@ function PullRequestReviewPage() {
     }
     return map;
   }, [findings.data]);
+  // A finding filed from a thread shows on its thread, not as a second note beside it.
+  const filed = useMemo(
+    () => findingsByThread(review.data?.detail.threads ?? [], findings.data ?? []),
+    [review.data?.detail.threads, findings.data],
+  );
+  const noteFindings = useMemo(() => {
+    const filedIDs = new Set([...filed.values()].map((finding) => finding.id));
+    return new Map(
+      [...findingsByPath].map(([path, list]) => [
+        path,
+        list.filter((finding) => !filedIDs.has(finding.id)),
+      ]),
+    );
+  }, [findingsByPath, filed]);
   const findingCounts = useMemo(
     () => new Map([...findingsByPath].map(([path, list]) => [path, list.length])),
     [findingsByPath],
@@ -283,7 +297,7 @@ function PullRequestReviewPage() {
                   headSHA={headSHA}
                   mergeBaseSHA={files.data?.merge_base_sha || data.detail.merge_base_sha}
                   threads={threadMap.get(selected.path) ?? []}
-                  findings={findingsByPath.get(selected.path) ?? []}
+                  findings={noteFindings.get(selected.path) ?? []}
                   viewed={viewedByPath.get(selected.path)}
                   store={store}
                   writes={writes}
@@ -294,6 +308,7 @@ function PullRequestReviewPage() {
                       ? {
                           issueKey: data.pull_request.issue_key,
                           pullNumber: data.pull_request.number,
+                          filed,
                         }
                       : undefined
                   }

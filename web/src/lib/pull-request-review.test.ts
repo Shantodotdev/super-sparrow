@@ -1,16 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
   findingProblemFromThread,
+  findingsByThread,
   findingTitleFromThread,
   type ReviewComment,
   type ReviewThread,
 } from "./pull-request-review";
+import type { Finding } from "./types";
 
 function comment(author: string, body: string): ReviewComment {
   return {
     id: 1,
     node_id: "C_1",
     author_login: author,
+    author_name: "",
     author_avatar_url: "",
     body,
     created_at: "2026-12-01T00:00:00Z",
@@ -64,5 +67,15 @@ describe("findingProblemFromThread", () => {
     expect(
       findingProblemFromThread(thread(comment("ana", " First "), comment("bo", "Second"))),
     ).toBe("@ana on GitHub:\n\nFirst\n\n---\n\n@bo on GitHub:\n\nSecond");
+  });
+});
+
+describe("findingsByThread", () => {
+  test("matches a finding to the thread whose comment is its evidence", () => {
+    const filed = { id: "f1", evidence: "https://github.com/o/r/pull/1#discussion_r1" } as Finding;
+    const other = { id: "f2", evidence: "Two replicas claim both rows." } as Finding;
+
+    const result = findingsByThread([thread(comment("ana", "x"))], [filed, other]);
+    expect([...result]).toEqual([["T_1", filed]]);
   });
 });
