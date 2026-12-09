@@ -73,7 +73,7 @@ export function FileTree({
       return (
         <li key={`d:${node.path}`}>
           <div
-            className="group flex h-8 items-center gap-1.5 pr-2 text-[14px] text-[#9ba9bc] hover:bg-[#14181e]"
+            className="group flex h-8 items-center gap-1.5 pr-2 text-[14px] text-[#b6c2d3] hover:bg-[#14181e]"
             style={indent}
           >
             <button
@@ -155,7 +155,7 @@ export function FileTree({
           )}
           {threads > 0 && (
             <span
-              className="inline-flex items-center gap-0.5 text-[13px] text-[#8a96a8]"
+              className="inline-flex items-center gap-0.5 text-[13px] text-[#a7b3c5]"
               title={`${threads} thread${threads === 1 ? "" : "s"}`}
             >
               <MessageSquare aria-hidden="true" className="size-3.5" />
@@ -191,9 +191,9 @@ export function FileTree({
           onChange={(event) => setFilter(event.target.value)}
           placeholder="Filter files"
           aria-label="Filter files"
-          className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-2.5 py-1.5 text-[14px] text-[#e3e9f2] outline-none placeholder:text-[#6f7c8f] focus:border-[#3a4a78]"
+          className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-2.5 py-1.5 text-[14px] text-[#e3e9f2] outline-none placeholder:text-[#8e9bae] focus:border-[#3a4a78]"
         />
-        <div className="mt-2 flex items-center gap-2 text-[13px] text-[#8a96a8]">
+        <div className="mt-2 flex items-center gap-2 text-[13px] text-[#a7b3c5]">
           <div className="h-1 flex-1 overflow-hidden rounded-full bg-[#1b2027]">
             <div
               className="h-full bg-[#426fff]"
@@ -208,7 +208,7 @@ export function FileTree({
       <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0 py-1">
         {tree.map((node) => renderNode(node, 0))}
         {visible.length === 0 && (
-          <li className="px-3 py-2 text-[14px] text-[#8a96a8]">No files match.</li>
+          <li className="px-3 py-2 text-[14px] text-[#a7b3c5]">No files match.</li>
         )}
       </ul>
     </nav>

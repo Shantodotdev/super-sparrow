@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { Icon, type IconName } from "../components/icon";
 import { useProject } from "../hooks/use-project";
-import { formatRelative, webUrl } from "../lib/format";
+import { formatCount, formatRelative, webUrl } from "../lib/format";
 import {
   checksLabel,
   pullRequestFilters,
@@ -180,8 +180,8 @@ function PullRequestRow({
             {pull.head_ref} → {pull.base_ref}
           </code>
           <span>
-            <span className="text-[#65dca4]">+{pull.additions}</span>{" "}
-            <span className="text-[#f2a9ae]">−{pull.deletions}</span>
+            <span className="text-[#65dca4]">+{formatCount(pull.additions)}</span>{" "}
+            <span className="text-[#f2a9ae]">−{formatCount(pull.deletions)}</span>
           </span>
           {pull.requested_reviewers.length > 0 && (
             <span>

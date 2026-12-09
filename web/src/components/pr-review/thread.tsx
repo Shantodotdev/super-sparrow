@@ -8,7 +8,7 @@ import { ThreadFindingForm } from "./thread-finding-form";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
 const iconButton =
-  "grid place-items-center rounded-md border-0 bg-transparent p-1 text-[#8a96a8] hover:bg-[#1b2027] hover:text-[#d7dfeb]";
+  "grid place-items-center rounded-md border-0 bg-transparent p-1 text-[#a7b3c5] hover:bg-[#1b2027] hover:text-[#d7dfeb]";
 
 /**
  * A GitHub review thread: its comments, a reply box, and Resolve. Resolved threads start folded.
@@ -41,7 +41,7 @@ export function Thread({
       aria-label={`Thread by ${first?.author_login ?? "unknown"}`}
       className="my-1.5 overflow-hidden rounded-lg border border-[#262b34] bg-[#101317] font-sans"
     >
-      <header className="flex flex-wrap items-center gap-2 border-b border-[#1d2128] px-3 py-1.5 text-[13.5px] text-[#9ba9bc]">
+      <header className="flex flex-wrap items-center gap-2 border-b border-[#1d2128] px-3 py-1.5 text-[13.5px] text-[#b6c2d3]">
         <button
           type="button"
           className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-[#c5cfdd] hover:text-white"
@@ -54,9 +54,9 @@ export function Thread({
             <ChevronRight aria-hidden="true" className="size-4" />
           )}
           {thread.comments.length} comment{thread.comments.length === 1 ? "" : "s"}
-          {!open && first && <span className="text-[#8a96a8]"> · @{first.author_login}</span>}
+          {!open && first && <span className="text-[#a7b3c5]"> · @{first.author_login}</span>}
         </button>
-        {location && <code className="text-[13px] text-[#8a96a8]">{location}</code>}
+        {location && <code className="text-[13px] text-[#a7b3c5]">{location}</code>}
         {thread.is_outdated && (
           <span className="rounded-full border border-[#5e4a1c] px-2 text-[13px] text-[#f2c464]">
             Outdated
@@ -142,7 +142,7 @@ export function Thread({
             ) : (
               <button
                 type="button"
-                className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-3 py-1.5 text-left text-[14px] text-[#7d8899] hover:border-[#343c4a] hover:text-[#c5cfdd]"
+                className="w-full rounded-md border border-[#262b34] bg-[#0d0f12] px-3 py-1.5 text-left text-[14px] text-[#9aa6b8] hover:border-[#343c4a] hover:text-[#c5cfdd]"
                 onClick={() => setReplying(true)}
               >
                 Reply…
@@ -188,14 +188,14 @@ export function CommentItem({
             href={url}
             target="_blank"
             rel="noreferrer noopener"
-            className="text-[#8a96a8] hover:text-[#c5cfdd]"
+            className="text-[#a7b3c5] hover:text-[#c5cfdd]"
           >
             {formatRelative(comment.created_at)}
           </a>
         ) : (
-          <span className="text-[#8a96a8]">{formatRelative(comment.created_at)}</span>
+          <span className="text-[#a7b3c5]">{formatRelative(comment.created_at)}</span>
         )}
-        {edited && <span className="text-[#6f7c8f]">· edited</span>}
+        {edited && <span className="text-[#8e9bae]">· edited</span>}
         {own && !editing && (
           <span className="ml-auto flex gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
             <button

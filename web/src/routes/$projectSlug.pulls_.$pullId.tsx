@@ -7,10 +7,11 @@ import { FileTree } from "../components/pr-review/file-tree";
 import { Conversation } from "../components/pr-review/conversation";
 import { IssuePanel } from "../components/pr-review/issue-panel";
 import { MaterialIcon } from "../components/pr-review/material-icon";
-import { ReviewHeader } from "../components/pr-review/review-header";
+import { ReviewHeader, ReviewToolbar } from "../components/pr-review/review-header";
 import { useGitHubWrites, useWriteAccess } from "../components/pr-review/use-github-writes";
 import { useShortcutKeys } from "../components/shortcuts";
 import { useProject } from "../hooks/use-project";
+import { formatCount } from "../lib/format";
 import type { PullRequestFile } from "../lib/pr-diff";
 import { fileViewedStatus, sortFilesLikeTree } from "../lib/pr-file-utils";
 import { createReviewStore, setDiffMode, useReviewStore } from "../lib/pr-review-store";
@@ -37,7 +38,7 @@ export const Route = createFileRoute("/$projectSlug/pulls_/$pullId")({
 });
 
 const tabClass =
-  "relative border-0 bg-transparent px-1 pb-2.5 text-[14px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
+  "relative border-0 bg-transparent px-1 py-3.5 text-[14px] text-[#9eabbd] hover:text-[#e4eaf4] aria-selected:text-[#f5f6fa] aria-selected:after:absolute aria-selected:after:inset-x-0 aria-selected:after:bottom-0 aria-selected:after:h-[2px] aria-selected:after:rounded-t aria-selected:after:bg-[#426fff] aria-selected:after:content-['']";
 
 /**
  * Reviews one pull request in the app: its changed files as a tree beside the selected file's
@@ -156,7 +157,7 @@ function PullRequestReviewPage() {
 
   if (review.isPending) {
     return (
-      <div className="pr-review p-8 text-[14px] text-[#8a96a8]" role="status">
+      <div className="pr-review p-8 text-[14px] text-[#a7b3c5]" role="status">
         Loading pull request…
       </div>
     );
@@ -175,42 +176,45 @@ function PullRequestReviewPage() {
       <ReviewHeader
         review={data}
         projectSlug={project.slug}
-        store={store}
         writes={writes}
         access={access}
         filesCount={files.data?.files.length ?? data.pull_request.changed_files}
-        issuePanelOpen={issuePanelOpen}
-        onToggleIssuePanel={() => setIssuePanelChoice(!issuePanelOpen)}
-        treeOpen={treeOpen}
-        onToggleTree={() => setTreeChoice(!treeOpen)}
-        onOpenFinder={() => setFinderOpen(true)}
       />
 
-      <div
-        role="tablist"
-        aria-label="Pull request views"
-        className="flex shrink-0 gap-5 border-b border-[#1d2128] px-5 pt-2.5"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={!conversation}
-          className={tabClass}
-          onClick={() => void navigate({ search: { file: search.file }, replace: true })}
-        >
-          Files <span className="text-[#7d8899]">{sorted.length}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={conversation}
-          className={tabClass}
-          onClick={() =>
-            void navigate({ search: { file: search.file, view: "conversation" }, replace: true })
-          }
-        >
-          Conversation <span className="text-[#7d8899]">{data.detail.comments.length}</span>
-        </button>
+      <div className="flex shrink-0 flex-wrap items-stretch gap-x-4 border-b border-[#1d2128] px-6">
+        <div role="tablist" aria-label="Pull request views" className="flex items-stretch gap-6">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={!conversation}
+            className={tabClass}
+            onClick={() => void navigate({ search: { file: search.file }, replace: true })}
+          >
+            Files <span className="text-[#9aa6b8]">{sorted.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={conversation}
+            className={tabClass}
+            onClick={() =>
+              void navigate({ search: { file: search.file, view: "conversation" }, replace: true })
+            }
+          >
+            Conversation <span className="text-[#9aa6b8]">{data.detail.comments.length}</span>
+          </button>
+        </div>
+        {!conversation && (
+          <ReviewToolbar
+            store={store}
+            hasIssue={!!data.pull_request.issue_key}
+            issuePanelOpen={issuePanelOpen}
+            onToggleIssuePanel={() => setIssuePanelChoice(!issuePanelOpen)}
+            treeOpen={treeOpen}
+            onToggleTree={() => setTreeChoice(!treeOpen)}
+            onOpenFinder={() => setFinderOpen(true)}
+          />
+        )}
       </div>
 
       {conversation ? (
@@ -221,7 +225,7 @@ function PullRequestReviewPage() {
             hidden={!treeOpen}
             className="flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
           >
-            {files.isPending && <p className="m-3 text-[14px] text-[#8a96a8]">Loading files…</p>}
+            {files.isPending && <p className="m-3 text-[14px] text-[#a7b3c5]">Loading files…</p>}
             {files.error && (
               <p role="alert" className="m-3 text-[14px] text-[#f2a9ae]">
                 {files.error.message}
@@ -296,7 +300,7 @@ function PullRequestReviewPage() {
                 />
               </>
             ) : (
-              files.data && <p className="m-6 text-[14px] text-[#8a96a8]">No changed files.</p>
+              files.data && <p className="m-6 text-[14px] text-[#a7b3c5]">No changed files.</p>
             )}
           </main>
 
@@ -346,7 +350,7 @@ function FileHeader({
       <h2 className="m-0 min-w-0 flex-1 truncate font-mono text-[14px] font-normal text-[#e3e9f2]">
         {file.previous_path && file.previous_path !== file.path ? (
           <>
-            <span className="text-[#7d8899]">{file.previous_path} → </span>
+            <span className="text-[#9aa6b8]">{file.previous_path} → </span>
             {file.path}
           </>
         ) : (
@@ -354,12 +358,12 @@ function FileHeader({
         )}
       </h2>
       <span className="text-[13.5px]">
-        <span className="text-[#65dca4]">+{file.additions}</span>{" "}
-        <span className="text-[#f2a9ae]">−{file.deletions}</span>
+        <span className="text-[#65dca4]">+{formatCount(file.additions)}</span>{" "}
+        <span className="text-[#f2a9ae]">−{formatCount(file.deletions)}</span>
       </span>
       <button
         type="button"
-        className="rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[13.5px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2]"
+        className="rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[13.5px] text-[#b6c2d3] hover:bg-[#171a20] hover:text-[#e3e9f2]"
         onClick={onCommentOnFile}
       >
         Comment on file

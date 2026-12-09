@@ -50,3 +50,10 @@ export function formatTime(timestamp: string): string {
 export function webUrl(url: string): string {
   return /^https?:\/\//i.test(url) ? url : "";
 }
+
+const countFormat = new Intl.NumberFormat("en-US");
+
+/** A count with thousands separators, such as 36,393. */
+export function formatCount(count: number): string {
+  return countFormat.format(count);
+}

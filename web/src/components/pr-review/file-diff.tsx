@@ -44,6 +44,7 @@ import { buttonClass, CommentBox } from "./comment-box";
 import { FindingNote } from "./finding-note";
 import { Thread } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
+import { formatCount } from "../../lib/format";
 
 const EXPAND_STEP = 20;
 const MIN_SPLIT_WIDTH = 780;
@@ -97,8 +98,8 @@ export function FileDiff(props: Props) {
       <Notice>
         <span>
           This file is generated, a lockfile, or very large, so its diff is folded (
-          <span className="text-[#65dca4]">+{file.additions}</span>{" "}
-          <span className="text-[#f2a9ae]">−{file.deletions}</span>).
+          <span className="text-[#65dca4]">+{formatCount(file.additions)}</span>{" "}
+          <span className="text-[#f2a9ae]">−{formatCount(file.deletions)}</span>).
         </span>
         <button
           type="button"
@@ -486,7 +487,7 @@ function LoadedDiff({
         </div>
       )}
       {file.patch_missing && !showingSinceViewed && (
-        <div className="border-b border-[#20242b] bg-[#101317] px-4 py-1.5 text-[13px] text-[#8a96a8]">
+        <div className="border-b border-[#20242b] bg-[#101317] px-4 py-1.5 text-[13px] text-[#a7b3c5]">
           GitHub sent no diff for this file because it is large, so it was rebuilt from both
           versions.
         </div>
@@ -497,7 +498,7 @@ function LoadedDiff({
         aria-label={`Diff of ${file.path}`}
         className="pr-diff min-h-0 flex-1 overflow-auto overscroll-contain bg-[#0b0d10]"
       >
-        {diff.isPending && <p className="m-4 text-[14px] text-[#8a96a8]">Loading diff…</p>}
+        {diff.isPending && <p className="m-4 text-[14px] text-[#a7b3c5]">Loading diff…</p>}
         {diff.error && (
           <p role="alert" className="m-4 text-[14px] text-[#f2a9ae]">
             {diff.error.message}
@@ -562,7 +563,7 @@ function GapRow({
   onExpandAll: () => void;
 }) {
   return (
-    <div className="flex h-[34px] items-center gap-2 bg-[#0f1216] px-3 text-[13px] text-[#7d8899]">
+    <div className="flex h-[34px] items-center gap-2 bg-[#0f1216] px-3 text-[13px] text-[#9aa6b8]">
       {canExpand ? (
         <>
           <button
@@ -694,7 +695,7 @@ function UnifiedLine({
         commentable={commentable}
         onComment={onComment}
       />
-      <span className="w-5 shrink-0 text-center text-[#7d8899] select-none">
+      <span className="w-5 shrink-0 text-center text-[#9aa6b8] select-none">
         {markers[line.kind]}
       </span>
       <code
@@ -729,7 +730,7 @@ function SplitLine({
           commentable={commentable && !!line?.inHunk}
           onComment={(event) => onComment(side, event)}
         />
-        <span className="w-5 shrink-0 text-center text-[#7d8899] select-none">
+        <span className="w-5 shrink-0 text-center text-[#9aa6b8] select-none">
           {line ? markers[kind] : ""}
         </span>
         <code className="min-w-0 flex-1 pr-3 wrap-anywhere whitespace-pre-wrap text-[#d7dfeb]">
@@ -825,7 +826,7 @@ function ComposerRow({
 
   return (
     <div className="py-1.5">
-      <p className="m-0 mb-1.5 text-[13px] font-[550] text-[#9ba9bc]">{lineLabel}</p>
+      <p className="m-0 mb-1.5 text-[13px] font-[550] text-[#b6c2d3]">{lineLabel}</p>
       <CommentBox
         value={text}
         onChange={(value) => setDraft(store, key, value)}

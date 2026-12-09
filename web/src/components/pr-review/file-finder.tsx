@@ -4,6 +4,7 @@ import type { PullRequestFile, ViewedFile } from "../../lib/pr-diff";
 import { fileViewedStatus, fuzzyMatch } from "../../lib/pr-file-utils";
 import { MaterialIcon } from "./material-icon";
 import { Modal } from "../modal";
+import { formatCount } from "../../lib/format";
 
 const MAX_RESULTS = 60;
 
@@ -94,7 +95,7 @@ export function FileFinder({
             if (result) choose(result.file.path);
           }
         }}
-        className="w-full border-0 border-b border-[#20242b] bg-transparent px-4 py-3 text-[14px] text-[#e3e9f2] outline-none placeholder:text-[#6f7c8f]"
+        className="w-full border-0 border-b border-[#20242b] bg-transparent px-4 py-3 text-[14px] text-[#e3e9f2] outline-none placeholder:text-[#8e9bae]"
       />
       <ul
         role="listbox"
@@ -117,13 +118,13 @@ export function FileFinder({
                   <Highlighted text={file.path} ranges={ranges} />
                 </span>
                 {threads > 0 && (
-                  <span className="inline-flex items-center gap-0.5 text-[13px] text-[#8a96a8]">
+                  <span className="inline-flex items-center gap-0.5 text-[13px] text-[#a7b3c5]">
                     <MessageSquare aria-hidden="true" className="size-3.5" />
                     {threads}
                   </span>
                 )}
-                <span className="text-[13px] text-[#65dca4]">+{file.additions}</span>
-                <span className="text-[13px] text-[#f2a9ae]">−{file.deletions}</span>
+                <span className="text-[13px] text-[#65dca4]">+{formatCount(file.additions)}</span>
+                <span className="text-[13px] text-[#f2a9ae]">−{formatCount(file.deletions)}</span>
                 {status !== "unviewed" && (
                   <span
                     className={`text-[13px] ${status === "viewed" ? "text-[#719bff]" : "text-[#f2c464]"}`}
@@ -136,7 +137,7 @@ export function FileFinder({
           );
         })}
         {results.length === 0 && (
-          <li className="px-3 py-2 text-[14px] text-[#8a96a8]">No files match.</li>
+          <li className="px-3 py-2 text-[14px] text-[#a7b3c5]">No files match.</li>
         )}
       </ul>
     </Modal>

@@ -26,7 +26,7 @@ export function FindingNote({ finding }: { finding: Finding }) {
           Round {finding.round} · {finding.label}
         </span>
         <SeverityBadge value={finding.severity} />
-        <span className="text-[#8a96a8]">{findingStatusLabel[finding.status]}</span>
+        <span className="text-[#a7b3c5]">{findingStatusLabel[finding.status]}</span>
       </header>
       <p className="m-0 mt-1.5 text-[14px] font-[550] text-[#e3e9f2]">{finding.title}</p>
       {finding.problem && (

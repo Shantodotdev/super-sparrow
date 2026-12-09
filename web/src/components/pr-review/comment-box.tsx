@@ -3,9 +3,9 @@ import { matchesChord } from "../../lib/shortcuts";
 import { useKeyboardShortcuts } from "../keyboard-shortcuts-provider";
 
 export const buttonClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#303641] bg-[#171a20] px-2.5 py-1 text-[14px] font-[550] text-[#d7dfeb] hover:bg-[#20252d] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-[10px] border border-[#303641] bg-[#171a20] px-3.5 py-1.5 text-[14px] font-[550] text-[#d7dfeb] hover:bg-[#20252d] disabled:cursor-not-allowed disabled:opacity-50";
 export const primaryButtonClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#2f6f4f] bg-[#1d4a35] px-2.5 py-1 text-[14px] font-[550] text-white hover:bg-[#245a41] disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex items-center gap-1.5 rounded-[10px] border border-[#2f6f4f] bg-[#1d4a35] px-3.5 py-1.5 text-[14px] font-[550] text-white hover:bg-[#245a41] disabled:cursor-not-allowed disabled:opacity-50";
 
 /**
  * A plain Markdown text box with Cancel and a submit button, used for new comments, replies, and
@@ -80,10 +80,10 @@ export function CommentBox({
             onCancel();
           }
         }}
-        className="block max-h-120 min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 font-[inherit] text-[14px] leading-[1.55] text-[#e3e9f2] outline-none placeholder:text-[#6f7c8f]"
+        className="block max-h-120 min-h-[72px] w-full resize-none border-0 bg-transparent px-3 py-2.5 font-[inherit] text-[14px] leading-[1.55] text-[#e3e9f2] outline-none placeholder:text-[#8e9bae]"
       />
       <div className="flex flex-wrap items-center gap-2 border-t border-[#20242b] px-2.5 py-2">
-        <span className="mr-auto text-[13px] text-[#8a96a8]">
+        <span className="mr-auto text-[13px] text-[#a7b3c5]">
           {disabledReason ?? "Markdown supported"}
         </span>
         {extra}

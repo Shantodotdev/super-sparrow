@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  ArrowLeft,
   CircleCheck,
   CircleDashed,
   CircleX,
@@ -14,7 +13,7 @@ import {
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import { webUrl } from "../../lib/format";
+import { formatCount, webUrl } from "../../lib/format";
 import { pullRequestStateLabel } from "../../lib/pull-requests";
 import {
   checkOutcome,
@@ -44,62 +43,41 @@ const stateStyles: Record<string, string> = {
 };
 
 const toggleClass =
-  "inline-flex items-center gap-1.5 rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[13.5px] text-[#9ba9bc] hover:bg-[#171a20] hover:text-[#e3e9f2] aria-pressed:border-[#3a4a78] aria-pressed:bg-[#151c2c] aria-pressed:text-[#d2e0ff]";
+  "inline-flex items-center gap-1.5 rounded-[10px] border border-[#2a2f39] bg-transparent px-3 py-1.5 text-[13.5px] text-[#b6c2d3] hover:bg-[#171a20] hover:text-[#e3e9f2] aria-pressed:border-[#3a4a78] aria-pressed:bg-[#151c2c] aria-pressed:text-[#d2e0ff]";
 
 /**
- * The review page's header: state, title, branches and size, the linked issue, checks, view
- * toggles, the file finder, and the merge and close actions.
+ * The review page's header: state, title, and the merge and close actions, then the branches,
+ * size, linked issue, and checks.
  */
 export function ReviewHeader({
   review,
   projectSlug,
-  store,
   writes,
   access,
   filesCount,
-  issuePanelOpen,
-  onToggleIssuePanel,
-  treeOpen,
-  onToggleTree,
-  onOpenFinder,
 }: {
   review: PullRequestReview;
   projectSlug: string;
-  store: ReviewStore;
   writes: GitHubWrites;
   access: WriteAccess;
   filesCount: number;
-  issuePanelOpen: boolean;
-  onToggleIssuePanel: () => void;
-  treeOpen: boolean;
-  onToggleTree: () => void;
-  onOpenFinder: () => void;
 }) {
   const { pull_request: pull, detail } = review;
   const stateKey = pull.state === "open" && pull.draft ? "draft" : pull.state;
-  const diffMode = useReviewStore(store, (state) => state.diffMode);
   const url = webUrl(pull.url);
 
   return (
-    <header className="shrink-0 border-b border-[#1d2128] bg-[#0b0d10] px-5 pt-3 pb-2.5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <Link
-          to="/$projectSlug/pulls"
-          params={{ projectSlug }}
-          search={{ state: "open" }}
-          className="inline-flex items-center gap-1 text-[14px] text-[#8a96a8] hover:text-[#e3e9f2]"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" /> Pull requests
-        </Link>
+    <header className="shrink-0 border-b border-[#1d2128] bg-[#0b0d10] px-6 pt-5 pb-4">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
         <span
-          className={`rounded-full border px-2.5 py-[2px] text-[13.5px] ${stateStyles[stateKey]}`}
+          className={`rounded-full border px-3 py-[3px] text-[13.5px] font-medium ${stateStyles[stateKey]}`}
         >
           {pullRequestStateLabel(pull)}
         </span>
-        <h1 className="m-0 min-w-0 truncate text-[21px] font-semibold text-[#f5f6fa]">
-          {pull.title} <span className="font-normal text-[#7d8899]">#{pull.number}</span>
+        <h1 className="m-0 min-w-0 truncate text-[21px] font-semibold text-white">
+          {pull.title} <span className="font-normal text-[#9aa6b8]">#{pull.number}</span>
         </h1>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2.5">
           {url && (
             <a href={url} target="_blank" rel="noreferrer noopener" className={buttonClass}>
               <ExternalLink aria-hidden="true" className="size-4" /> GitHub
@@ -120,88 +98,114 @@ export function ReviewHeader({
         </div>
       </div>
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[14px] text-[#8a96a8]">
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-5 gap-y-2 text-[14px] text-[#b6c2d3]">
         <span>
           {pull.repository} · @{pull.author_login}
         </span>
-        <code className="rounded bg-[#151920] px-1.5 py-px text-[13.5px] text-[#c5cfdd]">
+        <code className="rounded-lg bg-[#151920] px-2.5 py-1 text-[13px] text-[#e3e9f2]">
           {pull.head_ref} → {pull.base_ref}
         </code>
+        <span className="flex items-center gap-2.5 font-medium">
+          <span className="text-[#65dca4]">+{formatCount(pull.additions)}</span>
+          <span className="text-[#ff9ea6]">−{formatCount(pull.deletions)}</span>
+        </span>
         <span>
-          <span className="text-[#65dca4]">+{pull.additions}</span>{" "}
-          <span className="text-[#f2a9ae]">−{pull.deletions}</span> · {filesCount} file
-          {filesCount === 1 ? "" : "s"}
+          {formatCount(filesCount)} file{filesCount === 1 ? "" : "s"}
         </span>
         {pull.issue_key && (
           <Link
             to="/$projectSlug/issues/$issue"
             params={{ projectSlug, issue: pull.issue_key }}
-            className="text-[#719bff] hover:text-[#d2e0ff]"
+            className="font-medium text-[#85a9ff] hover:text-[#d2e0ff]"
           >
             {pull.issue_key}
           </Link>
         )}
         <ChecksSummary review={review} />
-
-        <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          <button
-            type="button"
-            className={toggleClass}
-            aria-pressed={treeOpen}
-            onClick={onToggleTree}
-            title={treeOpen ? "Hide the file tree" : "Show the file tree"}
-          >
-            <PanelLeft aria-hidden="true" className="size-4" />
-            <span className="max-[1280px]:sr-only">Tree</span>
-          </button>
-          <button
-            type="button"
-            className={toggleClass}
-            onClick={onOpenFinder}
-            title="Find a file (T)"
-          >
-            <Search aria-hidden="true" className="size-4" />
-            <span className="max-[1280px]:sr-only">Find file</span>
-          </button>
-          <div role="group" aria-label="Diff layout" className="inline-flex gap-1">
-            <button
-              type="button"
-              className={toggleClass}
-              aria-pressed={diffMode === "unified"}
-              onClick={() => setDiffMode(store, "unified")}
-              title="Unified (X)"
-            >
-              <Rows3 aria-hidden="true" className="size-4" />
-              <span className="max-[1280px]:sr-only">Unified</span>
-            </button>
-            <button
-              type="button"
-              className={toggleClass}
-              aria-pressed={diffMode === "split"}
-              onClick={() => setDiffMode(store, "split")}
-              title="Split (X). Narrow windows show one column."
-            >
-              <Columns2 aria-hidden="true" className="size-4" />
-              <span className="max-[1280px]:sr-only">Split</span>
-            </button>
-          </div>
-          <ViewOptions store={store} />
-          {pull.issue_key && (
-            <button
-              type="button"
-              className={toggleClass}
-              aria-pressed={issuePanelOpen}
-              onClick={onToggleIssuePanel}
-              title="Show the linked issue's plan and findings"
-            >
-              <PanelRight aria-hidden="true" className="size-4" />
-              <span className="max-[1280px]:sr-only">Issue</span>
-            </button>
-          )}
-        </div>
       </div>
       {detail && pull.state === "open" && <MergeNote review={review} />}
     </header>
+  );
+}
+
+/** The diff view's controls: the tree, file finder, layout, display options, and issue panel. */
+export function ReviewToolbar({
+  store,
+  hasIssue,
+  issuePanelOpen,
+  onToggleIssuePanel,
+  treeOpen,
+  onToggleTree,
+  onOpenFinder,
+}: {
+  store: ReviewStore;
+  hasIssue: boolean;
+  issuePanelOpen: boolean;
+  onToggleIssuePanel: () => void;
+  treeOpen: boolean;
+  onToggleTree: () => void;
+  onOpenFinder: () => void;
+}) {
+  const diffMode = useReviewStore(store, (state) => state.diffMode);
+  const layouts = [
+    { mode: "unified", label: "Unified", Icon: Rows3, title: "Unified (X)" },
+    {
+      mode: "split",
+      label: "Split",
+      Icon: Columns2,
+      title: "Split (X). Narrow windows show one column.",
+    },
+  ] as const;
+
+  return (
+    <div className="ml-auto flex flex-wrap items-center gap-2 py-2">
+      <button
+        type="button"
+        className={toggleClass}
+        aria-pressed={treeOpen}
+        onClick={onToggleTree}
+        title={treeOpen ? "Hide the file tree" : "Show the file tree"}
+      >
+        <PanelLeft aria-hidden="true" className="size-4" />
+        <span className="max-[1280px]:sr-only">Tree</span>
+      </button>
+      <button type="button" className={toggleClass} onClick={onOpenFinder} title="Find a file (T)">
+        <Search aria-hidden="true" className="size-4" />
+        <span className="max-[1280px]:sr-only">Find file</span>
+      </button>
+      <div
+        role="group"
+        aria-label="Diff layout"
+        className="inline-flex gap-[2px] rounded-[12px] border border-[#2a2f39] p-[2px]"
+      >
+        {layouts.map(({ mode, label, Icon, title }) => (
+          <button
+            key={mode}
+            type="button"
+            className="inline-flex items-center gap-1.5 rounded-[9px] border-0 bg-transparent px-3 py-1 text-[13px] text-[#b6c2d3] hover:text-white aria-pressed:bg-[#222b40] aria-pressed:text-white"
+            aria-pressed={diffMode === mode}
+            onClick={() => setDiffMode(store, mode)}
+            title={title}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            <span className="max-[1280px]:sr-only">{label}</span>
+          </button>
+        ))}
+      </div>
+      <ViewOptions store={store} />
+      {hasIssue && (
+        <button
+          type="button"
+          className={toggleClass}
+          aria-pressed={issuePanelOpen}
+          onClick={onToggleIssuePanel}
+          title="Show the linked issue's plan and findings"
+        >
+          <PanelRight aria-hidden="true" className="size-4" />
+          <span className="max-[1280px]:sr-only">Issue</span>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -363,7 +367,7 @@ function ChecksSummary({ review }: { review: PullRequestReview }) {
                 >
                   {icon[outcome]}
                   <span className="min-w-0 flex-1 truncate">{check.name}</span>
-                  <span className="text-[13px] text-[#8a96a8]">
+                  <span className="text-[13px] text-[#a7b3c5]">
                     {check.conclusion || check.status}
                   </span>
                   {href && (
@@ -433,33 +437,38 @@ function MergeButton({
           anchor={anchor}
           minWidth={280}
           onDismiss={() => setOpen(false)}
-          className="rounded-lg border border-[#303641] bg-[#12151a] p-3 shadow-[0_12px_40px_#000a]"
+          className="rounded-xl border border-[#303641] bg-[#12151a] p-2 shadow-[0_12px_40px_#000a]"
         >
           <div ref={content}>
-            <fieldset className="m-0 border-0 p-0">
-              <legend className="mb-2 text-[13.5px] font-semibold text-[#9ba9bc]">
-                Merge method
-              </legend>
+            <p className="m-0 px-2.5 pt-1 pb-1.5 text-[13px] font-semibold text-[#b6c2d3]">
+              Merge method
+            </p>
+            <div role="radiogroup" aria-label="Merge method">
               {detail.merge_methods.map((item) => (
-                <label
+                <button
                   key={item}
-                  className="flex cursor-pointer items-center gap-2 py-1 text-[14px] text-[#d7dfeb]"
+                  type="button"
+                  role="radio"
+                  aria-checked={item === chosen}
+                  className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-[14px] text-[#d7dfeb] hover:bg-[#1b2027] aria-checked:bg-[#1c2438] aria-checked:text-white"
+                  onClick={() => setMethod(item)}
                 >
-                  <input
-                    type="radio"
-                    name="merge-method"
-                    checked={item === chosen}
-                    onChange={() => setMethod(item)}
-                    className="accent-[#426fff]"
+                  <span
+                    aria-hidden="true"
+                    className={`size-4 shrink-0 rounded-full ${
+                      item === chosen
+                        ? "border-[5px] border-[#5379ff] bg-white"
+                        : "border border-[#4a5260]"
+                    }`}
                   />
                   {mergeMethodLabels[item]}
-                </label>
+                </button>
               ))}
-            </fieldset>
+            </div>
             {blocker && <p className="m-0 mt-2 text-[13.5px] text-[#f2c464]">{blocker}</p>}
             <button
               type="button"
-              className={`${primaryButtonClass} mt-3 w-full justify-center`}
+              className={`${primaryButtonClass} mt-2 w-full justify-center`}
               disabled={writes.merge.isPending || blocker !== null}
               onClick={() =>
                 writes.merge.mutate(

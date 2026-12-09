@@ -1,10 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { X } from "lucide-react";
+import { severityLabel } from "../../lib/finding-status";
+import type { FindingSeverity } from "../../lib/types";
 import { issueQuery } from "../../queries/issues";
 import { issueFindingsQuery } from "../../queries/issue-resources";
 import { MarkdownView } from "../markdown-view";
-import { SeverityBadge } from "../severity-badge";
+import { MaterialIcon } from "./material-icon";
+
+const severityDots: Record<FindingSeverity, string> = {
+  blocking: "bg-[#ff6b76]",
+  should_fix: "bg-[#ffc94d]",
+  nit: "bg-[#a98bff]",
+};
 
 /**
  * The linked issue beside the diff: its plan, so the code can be checked against it, and its
@@ -40,64 +48,75 @@ export function IssuePanel({
         if (overlay && event.key === "Escape") onClose();
       }}
     >
-      <header className="flex items-center gap-2 border-b border-[#1d2128] px-3 py-2">
+      <header className="flex items-center gap-2 border-b border-[#1d2128] px-5 py-3.5">
         <Link
           to="/$projectSlug/issues/$issue"
           params={{ projectSlug, issue: issueKey }}
-          className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[#e3e9f2] hover:text-[#d2e0ff]"
+          className="min-w-0 flex-1 truncate text-[15px] font-semibold text-white hover:text-[#d2e0ff]"
         >
-          {issueKey} · {issue.data?.title ?? "…"}
+          <span className="font-medium text-[#9aa6b8]">{issueKey}</span> {issue.data?.title ?? "…"}
         </Link>
         <button
           type="button"
           aria-label="Close the issue panel"
-          className="grid place-items-center rounded border-0 bg-transparent p-1 text-[#8a96a8] hover:bg-[#1b2027] hover:text-[#e3e9f2]"
+          className="grid place-items-center rounded-lg border-0 bg-transparent p-1.5 text-[#a7b3c5] hover:bg-[#1b2027] hover:text-white"
           onClick={onClose}
         >
           <X aria-hidden="true" className="size-4" />
         </button>
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
         {open.length > 0 && (
-          <section aria-label="Open findings" className="mb-5">
-            <h2 className="m-0 mb-2 text-[13.5px] font-semibold tracking-wide text-[#9ba9bc] uppercase">
-              Findings to address · {open.length}
+          <section aria-label="Open findings" className="mb-8">
+            <h2 className="m-0 mb-3 flex items-center gap-2 text-[14px] font-semibold text-white">
+              Findings to address
+              <span className="rounded-full bg-[#1d222b] px-2 py-px text-[12.5px] font-medium text-[#b6c2d3]">
+                {open.length}
+              </span>
             </h2>
-            <ul className="m-0 list-none space-y-1.5 p-0">
+            <ul className="m-0 list-none space-y-3 p-0">
               {open.map((finding) => (
-                <li
-                  key={finding.id}
-                  className="rounded-md border border-[#262b34] bg-[#101317] px-2.5 py-2"
-                >
-                  <div className="flex items-center gap-1.5 text-[13.5px]">
-                    <SeverityBadge value={finding.severity} />
-                    <span className="text-[#8a96a8]">
-                      Round {finding.round} · {finding.label}
+                <li key={finding.id}>
+                  <button
+                    type="button"
+                    className="block w-full rounded-xl border-0 bg-[#14171d] px-4 py-3.5 text-left enabled:hover:bg-[#1a1f28] disabled:cursor-default disabled:opacity-100"
+                    disabled={!finding.file_path}
+                    title={finding.file_path || undefined}
+                    onClick={() => onOpenFile(finding.file_path)}
+                  >
+                    <span className="block text-[14.5px] leading-snug font-medium text-white">
+                      {finding.title}
                     </span>
-                  </div>
-                  <p className="m-0 mt-1 text-[14px] text-[#e3e9f2]">{finding.title}</p>
-                  {finding.file_path && (
-                    <button
-                      type="button"
-                      className="mt-1 border-0 bg-transparent p-0 text-left font-mono text-[13px] text-[#719bff] hover:text-[#d2e0ff]"
-                      onClick={() => onOpenFile(finding.file_path)}
-                    >
-                      {finding.file_path}
-                      {finding.line ? `:${finding.line}` : ""}
-                    </button>
-                  )}
+                    {finding.file_path && (
+                      <span className="mt-2.5 flex items-center gap-2 text-[13px] text-[#a7b3c5]">
+                        <MaterialIcon path={finding.file_path} className="size-4 shrink-0" />
+                        <span className="truncate">
+                          {finding.file_path.slice(finding.file_path.lastIndexOf("/") + 1)}
+                          {finding.line ? `:${finding.line}` : ""}
+                        </span>
+                      </span>
+                    )}
+                    <span className="mt-2.5 flex items-center gap-2 text-[12.5px]">
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 rounded-full ${severityDots[finding.severity]}`}
+                      />
+                      <span className="text-[#d7dfeb]">{severityLabel[finding.severity]}</span>
+                      <span className="ml-auto text-[#8e9bae]">
+                        Round {finding.round} · {finding.label}
+                      </span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
           </section>
         )}
-        <h2 className="m-0 mb-2 text-[13.5px] font-semibold tracking-wide text-[#9ba9bc] uppercase">
-          Plan
-        </h2>
+        <h2 className="m-0 mb-3 text-[14px] font-semibold text-white">Plan</h2>
         {issue.data?.plan?.trim() ? (
           <MarkdownView markdown={issue.data.plan ?? ""} className="text-[14px]" />
         ) : (
-          <p className="m-0 text-[14px] text-[#8a96a8]">
+          <p className="m-0 text-[14px] text-[#a7b3c5]">
             {issue.isPending ? "Loading…" : "No plan written."}
           </p>
         )}

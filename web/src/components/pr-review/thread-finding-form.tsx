@@ -102,7 +102,7 @@ export function ThreadFindingForm({
               className={`rounded-full border px-2.5 py-0.5 text-[13.5px] ${
                 severity === option.value
                   ? "border-[#6a5acd] bg-[#2a2450] text-white"
-                  : "border-[#303641] bg-transparent text-[#9ba9bc] hover:text-[#e3e9f2]"
+                  : "border-[#303641] bg-transparent text-[#b6c2d3] hover:text-[#e3e9f2]"
               }`}
               onClick={() => setSeverity(option.value)}
             >
@@ -113,7 +113,7 @@ export function ThreadFindingForm({
       </div>
 
       <div className="grid gap-1">
-        <label htmlFor={titleId} className="text-[#9ba9bc]">
+        <label htmlFor={titleId} className="m-0 text-[#b6c2d3]">
           Title
         </label>
         <input
@@ -127,7 +127,7 @@ export function ThreadFindingForm({
       </div>
 
       <div className="grid gap-1">
-        <label htmlFor={fixId} className="text-[#9ba9bc]">
+        <label htmlFor={fixId} className="m-0 text-[#b6c2d3]">
           What to do
         </label>
         <textarea
@@ -138,7 +138,7 @@ export function ThreadFindingForm({
         />
       </div>
 
-      <p className="m-0 text-[13.5px] text-[#7d8899]">
+      <p className="m-0 text-[13.5px] text-[#9aa6b8]">
         The thread's {thread.comments.length} comment
         {thread.comments.length === 1 ? " becomes" : "s become"} the problem, with a link back to
         GitHub.
