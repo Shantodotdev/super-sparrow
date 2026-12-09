@@ -25,7 +25,7 @@
     "binding": "G S"
   },
   "up": {
-    "label": "Up to the issue list",
+    "label": "Up to the issue or pull request list",
     "group": "Navigation",
     "binding": "U"
   },
@@ -177,6 +177,36 @@
     "label": "Find a changed file",
     "group": "Pull request page",
     "binding": "T"
+  },
+  "prFilesTab": {
+    "label": "Files tab",
+    "group": "Pull request page",
+    "binding": "1"
+  },
+  "prConversationTab": {
+    "label": "Conversation tab",
+    "group": "Pull request page",
+    "binding": "2"
+  },
+  "prToggleTree": {
+    "label": "Show or hide the file tree",
+    "group": "Pull request page",
+    "binding": "B"
+  },
+  "prToggleIssue": {
+    "label": "Show or hide the linked issue",
+    "group": "Pull request page",
+    "binding": "L"
+  },
+  "prToggleWrap": {
+    "label": "Wrap long lines",
+    "group": "Pull request page",
+    "binding": "Z"
+  },
+  "prOpenGitHub": {
+    "label": "Open on GitHub",
+    "group": "Pull request page",
+    "binding": "O"
   },
   "findingFix": {
     "label": "Decide Fix",

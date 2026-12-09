@@ -4,9 +4,7 @@ import {
   closeComposer,
   createReviewStore,
   draftKey,
-  expandGap,
   openComposer,
-  openNoisyFile,
   setDiffMode,
   setDraft,
   setFocusedRow,
@@ -97,19 +95,5 @@ describe("review store", () => {
     expect(createReviewStore("p1").getState().drafts).toEqual({});
     closeComposer(store);
     expect(store.getState().composer).toBeNull();
-  });
-
-  test("expands gaps and opens noisy files immutably", () => {
-    const store = createReviewStore("p1");
-    const files = store.getState().openedNoisyFiles;
-
-    expandGap(store, "sha", 1, "top", 20);
-    expandGap(store, "sha", 1, "top", 20);
-    expandGap(store, "sha", 1, "bottom", 5);
-    expect(store.getState().expandedGaps.sha?.[1]).toEqual({ top: 40, bottom: 5 });
-
-    openNoisyFile(store, "bun.lock");
-    expect(store.getState().openedNoisyFiles.has("bun.lock")).toBe(true);
-    expect(files.has("bun.lock")).toBe(false);
   });
 });

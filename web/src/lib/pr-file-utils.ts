@@ -105,7 +105,7 @@ function compactFolder(node: FileTreeNode): FileTreeNode {
   return { name, path: current.path, children: current.children.map(compactFolder) };
 }
 
-/** Reports whether a file is a lockfile, generated, minified, a snapshot, build output or a very large diff, so it folds by default. */
+/** Reports whether a file is a lockfile, generated, minified, a snapshot, build output or a very large diff, which is not parsed ahead of being opened. */
 export function isNoisyFile(
   file: Pick<PullRequestFile, "path" | "additions" | "deletions">,
 ): boolean {

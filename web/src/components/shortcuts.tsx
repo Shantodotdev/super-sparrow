@@ -46,11 +46,19 @@ export function useCurrentProjectSlug(): string | undefined {
   return projects?.find((project) => project.slug === remembered)?.slug ?? projects?.[0]?.slug;
 }
 
-/** Dispatches single chords and two-step sequences outside editors and open dialogs. */
-export function useShortcutKeys(handlers: Partial<Record<ShortcutID, () => void>>): void {
+/**
+ * Dispatches single chords and two-step sequences outside editors and open dialogs. Holding a key
+ * repeats only the shortcuts named in `repeatable`.
+ */
+export function useShortcutKeys(
+  handlers: Partial<Record<ShortcutID, () => void>>,
+  repeatable: ShortcutID[] = [],
+): void {
   const { bindings, recording } = useKeyboardShortcuts();
   const latest = useRef(handlers);
   latest.current = handlers;
+  const repeats = useRef(repeatable);
+  repeats.current = repeatable;
   useEffect(() => {
     let pending: string | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,7 +70,6 @@ export function useShortcutKeys(handlers: Partial<Record<ShortcutID, () => void>
       if (
         recording ||
         event.defaultPrevented ||
-        event.repeat ||
         event.isComposing ||
         isTypingTarget(event.target) ||
         document.querySelector('[role="dialog"]:not([hidden])')
@@ -70,7 +77,10 @@ export function useShortcutKeys(handlers: Partial<Record<ShortcutID, () => void>
         clear();
         return;
       }
-      const entries = Object.keys(latest.current) as ShortcutID[];
+      // A held key acts again only for the shortcuts that move through something.
+      const entries = (Object.keys(latest.current) as ShortcutID[]).filter(
+        (id) => !event.repeat || repeats.current.includes(id),
+      );
       if (pending) {
         const first = pending;
         clear();
@@ -133,6 +143,7 @@ export function useGlobalShortcuts(onHelp: () => void): void {
   const onIssueList = segments.length === 2 && segments[1] === "issues";
   const issuesSearch = validateIssuesSearch(useSearch({ strict: false }));
   const onIssuePage = segments.length >= 3 && segments[1] === "issues";
+  const onPullPage = segments.length >= 3 && segments[1] === "pulls";
 
   useShortcutKeys({
     help: onHelp,
@@ -164,29 +175,51 @@ export function useGlobalShortcuts(onHelp: () => void): void {
     search: () => {
       document.querySelector<HTMLInputElement>('input[aria-label="Search issues"]')?.focus();
     },
-    ...(!onIssuePage && {
-      nextIssue: () => moveRowFocus(1),
-      previousIssue: () => moveRowFocus(-1),
+    // A key registered here is consumed, so list keys stay off the pages that use them.
+    ...(!onIssuePage &&
+      !onPullPage && {
+        nextIssue: () => moveRowFocus(1),
+        previousIssue: () => moveRowFocus(-1),
+      }),
+    ...(onIssueList && {
+      toggleView: () => {
+        if (!projectSlug) return;
+
+        void navigate({
+          to: "/$projectSlug/issues",
+          params: { projectSlug },
+          search: { ...issuesSearch, view: issuesSearch.view ? undefined : "board" },
+        });
+      },
     }),
-    toggleView: () => {
-      if (!onIssueList || !projectSlug) return;
+    ...((onIssuePage || onPullPage) && {
+      up: () => {
+        if (!projectSlug) return;
 
-      void navigate({
-        to: "/$projectSlug/issues",
-        params: { projectSlug },
-        search: { ...issuesSearch, view: issuesSearch.view ? undefined : "board" },
-      });
-    },
-    up: () => {
-      if (!onIssuePage || !projectSlug) return;
-
-      void navigate({ to: "/$projectSlug/issues", params: { projectSlug } });
-    },
+        if (onPullPage) {
+          void navigate({
+            to: "/$projectSlug/pulls",
+            params: { projectSlug },
+            search: { state: "open" },
+          });
+        } else void navigate({ to: "/$projectSlug/issues", params: { projectSlug } });
+      },
+    }),
   });
 }
 
-/** Shows the person's current shortcuts and links to their editing page. */
-export function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => void }) {
+/**
+ * Shows the person's current shortcuts, or only those in `only`, and links to their editing page.
+ */
+export function ShortcutHelp({
+  open,
+  onClose,
+  only,
+}: {
+  open: boolean;
+  onClose: () => void;
+  only?: ShortcutID[];
+}) {
   const { bindings } = useKeyboardShortcuts();
   return (
     <Modal
@@ -201,7 +234,7 @@ export function ShortcutHelp({ open, onClose }: { open: boolean; onClose: () => 
           Customize shortcuts
         </Link>
       </div>
-      {(Object.keys(shortcutDefinitions) as ShortcutID[]).map((id) => (
+      {(only ?? (Object.keys(shortcutDefinitions) as ShortcutID[])).map((id) => (
         <div key={id} className="flex items-center justify-between gap-4 py-2 text-sm">
           <span>{shortcutDefinitions[id].label}</span>
           <kbd>{formatBinding(bindings[id])}</kbd>

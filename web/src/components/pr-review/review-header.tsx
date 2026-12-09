@@ -7,6 +7,7 @@ import {
   Columns2,
   ExternalLink,
   GitMerge,
+  Keyboard,
   PanelLeft,
   PanelRight,
   Rows3,
@@ -31,7 +32,10 @@ import {
   useReviewStore,
   type ReviewStore,
 } from "../../lib/pr-review-store";
+import { formatBinding, shortcutDefinitions, type ShortcutID } from "../../lib/shortcuts";
 import { FloatingMenu } from "../floating-menu";
+import { useKeyboardShortcuts } from "../keyboard-shortcuts-provider";
+import { ShortcutHelp } from "../shortcuts";
 import { ButtonContent } from "./button-content";
 import { buttonClass, primaryButtonClass } from "./comment-box";
 import { authorName, GitHubAvatar } from "./github-author";
@@ -140,6 +144,57 @@ export function ReviewHeader({
   );
 }
 
+/** The shortcuts that act on this page, listed by the toolbar's keyboard button. */
+const pageShortcuts: ShortcutID[] = [
+  ...(Object.keys(shortcutDefinitions) as ShortcutID[]).filter(
+    (id) => shortcutDefinitions[id].group === "Pull request page",
+  ),
+  "up",
+  "submit",
+  "help",
+];
+
+/** The most used keys of the diff view, as the toolbar shows them. */
+const guide: { ids: ShortcutID[]; label: string }[] = [
+  { ids: ["prNextFile", "prPreviousFile"], label: "File" },
+  { ids: ["prNextHunk", "prPreviousHunk"], label: "Change" },
+  { ids: ["prToggleViewed"], label: "Viewed" },
+  { ids: ["prComment"], label: "Comment" },
+];
+
+/**
+ * A key guide beside the toolbar, with the person's own bindings; clicking it lists every
+ * shortcut of the page. Narrow windows show only the keyboard icon.
+ */
+function ShortcutGuide({ onShowAll }: { onShowAll: () => void }) {
+  const { bindings } = useKeyboardShortcuts();
+
+  return (
+    <button
+      type="button"
+      aria-label="Keyboard shortcuts"
+      title="All keyboard shortcuts (?)"
+      className="mr-2 inline-flex items-center gap-3.5 rounded-[10px] border-0 bg-transparent px-2.5 py-1.5 text-[14px] text-[#b6c2d3] hover:bg-[#171a20] hover:text-white"
+      onClick={onShowAll}
+    >
+      <Keyboard aria-hidden="true" className="size-[18px]" />
+      {guide.map((entry) => (
+        <span key={entry.label} className="inline-flex items-center gap-1 max-[1600px]:hidden">
+          {entry.ids.map((id) => (
+            <kbd
+              key={id}
+              className="rounded-md border border-[#303641] bg-[#171a20] px-2 py-px font-mono text-[13px] text-[#e3e9f2]"
+            >
+              {formatBinding(bindings[id])}
+            </kbd>
+          ))}
+          {entry.label}
+        </span>
+      ))}
+    </button>
+  );
+}
+
 /** The diff view's controls: the tree, file finder, layout, display options, and issue panel. */
 export function ReviewToolbar({
   store,
@@ -159,6 +214,7 @@ export function ReviewToolbar({
   onOpenFinder: () => void;
 }) {
   const diffMode = useReviewStore(store, (state) => state.diffMode);
+  const [helpOpen, setHelpOpen] = useState(false);
   const layouts = [
     { mode: "unified", label: "Unified", Icon: Rows3, title: "Unified (X)" },
     {
@@ -171,6 +227,8 @@ export function ReviewToolbar({
 
   return (
     <div className="ml-auto flex flex-wrap items-center gap-2 py-2">
+      <ShortcutGuide onShowAll={() => setHelpOpen(true)} />
+      <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} only={pageShortcuts} />
       <button
         type="button"
         className={toggleClass}

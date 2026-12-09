@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ChevronsDownUp, ChevronsUpDown, MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus } from "lucide-react";
 import {
   contextLines,
   skipGaps,
@@ -12,14 +12,12 @@ import {
   type Token,
   type ViewedFile,
 } from "../../lib/pr-diff";
-import { parseFileDiff, prewarm } from "../../lib/pr-diff-pool";
+import { highlightLines, parseFileDiff, prewarm } from "../../lib/pr-diff-pool";
 import { isNoisyFile } from "../../lib/pr-file-utils";
 import {
   closeComposer,
   draftKey,
-  expandGap,
   openComposer,
-  openNoisyFile,
   setDraft,
   setFocusedRow,
   clearDraft,
@@ -29,7 +27,7 @@ import {
 } from "../../lib/pr-review-store";
 import {
   buildRows,
-  hunkRowIndexes,
+  changeRowIndexes,
   lineRowIndexes,
   noteRowIndexes,
   rowTarget,
@@ -38,20 +36,18 @@ import {
 } from "../../lib/pr-rows";
 import type { ReviewThread } from "../../lib/pull-request-review";
 import type { Finding } from "../../lib/types";
-import { fetchFileContent, pullRequestFileContentQuery } from "../../queries/pull-request-review";
+import { fetchFileContent } from "../../queries/pull-request-review";
 import { useShortcutKeys } from "../shortcuts";
+import { Spinner } from "../skeleton";
 import { buttonClass, CommentBox } from "./comment-box";
 import { FindingNote } from "./finding-note";
 import { Thread, type LinkedIssue } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
-import { formatCount } from "../../lib/format";
 
-const EXPAND_STEP = 20;
 const MIN_SPLIT_WIDTH = 780;
 
 const rowHeights: Record<DiffRow["type"], number> = {
   hunk: 34,
-  gap: 34,
   line: 22,
   split: 22,
   threads: 160,
@@ -80,36 +76,17 @@ type Props = {
 };
 
 /**
- * One file's diff as a virtual list: hunks, expandable context, GitHub threads, agent findings,
- * and the comment composer, in unified or split layout. Owns the line cursor's shortcuts.
+ * One whole file's diff as a virtual list: changed and unchanged lines, GitHub threads, agent
+ * findings, and the comment composer, in unified or split layout. Owns the line cursor's shortcuts.
  */
 export function FileDiff(props: Props) {
-  const { file, store } = props;
-  const opened = useReviewStore(store, (state) => state.openedNoisyFiles.has(file.path));
+  const { file } = props;
 
   if (file.binary) {
     return <Notice>Binary file — not shown. Download it from GitHub to inspect it.</Notice>;
   }
   if (file.status === "renamed" && !file.patch && !file.patch_missing) {
     return <Notice>Renamed without changes.</Notice>;
-  }
-  if (isNoisyFile(file) && !opened) {
-    return (
-      <Notice>
-        <span>
-          This file is generated, a lockfile, or very large, so its diff is folded (
-          <span className="font-semibold text-[#2ee68a]">+{formatCount(file.additions)}</span>{" "}
-          <span className="font-semibold text-[#ff5c6a]">−{formatCount(file.deletions)}</span>).
-        </span>
-        <button
-          type="button"
-          className={buttonClass}
-          onClick={() => openNoisyFile(store, file.path)}
-        >
-          Show diff
-        </button>
-      </Notice>
-    );
   }
   return <LoadedDiff {...props} />;
 }
@@ -144,7 +121,6 @@ function LoadedDiff({
   const hideWhitespace = useReviewStore(store, (state) => state.hideWhitespace);
   const composer = useReviewStore(store, (state) => state.composer);
   const focusedRow = useReviewStore(store, (state) => state.focusedRow);
-  const expanded = useReviewStore(store, (state) => state.expandedGaps[file.sha]);
   const [sinceViewed, setSinceViewed] = useState(false);
   const changedSinceViewed =
     !!viewed && viewed.file_sha !== file.sha && viewed.head_sha !== headSHA;
@@ -210,7 +186,26 @@ function LoadedDiff({
     },
   });
 
+  // An added or removed file's patch is already the whole file.
+  const needsContext = (item: PullRequestFile) =>
+    item.status !== "added" && item.status !== "removed";
+  const contextQuery = (item: PullRequestFile) => ({
+    queryKey: ["pr-context", projectKey, pullID, headSHA, item.path],
+    staleTime: Infinity,
+    gcTime: 5 * 60_000,
+    queryFn: async () => {
+      const text = await readText(headSHA, item.path);
+      const tokens = await highlightLines(item.path, splitLines(text)).catch(() => null);
+      return { text, tokens };
+    },
+  });
+
   useEffect(() => {
+    for (const item of neighbours) {
+      if (needsContext(item) && !item.binary && !isNoisyFile(item)) {
+        void client.prefetchQuery(contextQuery(item));
+      }
+    }
     prewarm(
       neighbours
         .filter((item) => item.patch && !item.binary && !isNoisyFile(item))
@@ -218,18 +213,8 @@ function LoadedDiff({
     );
   }, [neighbours]);
 
-  // Expanded context needs the file's text at head; the base text fills in deleted files.
-  const wantsContext = !!expanded && Object.keys(expanded).length > 0;
-  const newText = useQuery({
-    ...pullRequestFileContentQuery(projectKey, pullID, headSHA, file.path),
-    enabled: wantsContext && file.status !== "removed",
-  });
-  const headText =
-    newText.data && !newText.data.binary && !newText.data.too_large ? newText.data.content : null;
-  const headLineCount = useMemo(
-    () => (headText === null ? null : splitLines(headText).length),
-    [headText],
-  );
+  const context = useQuery({ ...contextQuery(file), enabled: needsContext(file) });
+  const loading = diff.isPending || (needsContext(file) && context.isPending);
 
   const lineThreads = threads.filter(
     (thread) => thread.subject_type === "line" && !thread.is_outdated && thread.line !== null,
@@ -255,15 +240,20 @@ function LoadedDiff({
     diffMode === "split" && paneWidth > 0 && paneWidth < MIN_SPLIT_WIDTH ? "unified" : diffMode;
 
   const rows = useMemo<DiffRow[]>(() => {
-    if (!diff.data) return [];
-    const gaps = skipGaps(diff.data.hunks, headLineCount);
+    if (loading || !diff.data) return [];
+    const full = context.data;
+    const gaps = skipGaps(diff.data.hunks, full ? splitLines(full.text).length : null);
     const body = buildRows({
       hunks: diff.data.hunks,
       gaps,
       mode: layout,
-      expanded: expanded ?? {},
-      contextFor: (gap: Gap, from: number, to: number) =>
-        headText === null ? null : contextLines(null, headText, gap, from, to),
+      contextFor: (gap: Gap) => {
+        if (!full || gap.count === null) return null;
+        return contextLines(null, full.text, gap, 0, gap.count).map((line) => ({
+          ...line,
+          tokens: full.tokens?.[line.newLine! - 1] ?? line.tokens,
+        }));
+      },
       threads: showingSinceViewed ? [] : lineThreads,
       findings: showingSinceViewed ? [] : findings,
       composer: showingSinceViewed ? null : lineComposer,
@@ -273,20 +263,10 @@ function LoadedDiff({
     if (looseThreads.length > 0)
       top.push({ type: "threads", key: "t:file", threads: looseThreads });
     return [...top, ...body];
-  }, [
-    diff.data,
-    layout,
-    expanded,
-    headText,
-    headLineCount,
-    threads,
-    findings,
-    composer,
-    showingSinceViewed,
-  ]);
+  }, [diff.data, layout, loading, context.data, threads, findings, composer, showingSinceViewed]);
 
   const lineIndexes = useMemo(() => lineRowIndexes(rows), [rows]);
-  const hunkIndexes = useMemo(() => hunkRowIndexes(rows), [rows]);
+  const changeIndexes = useMemo(() => changeRowIndexes(rows), [rows]);
   const noteIndexes = useMemo(() => noteRowIndexes(rows), [rows]);
 
   const virtualizer = useVirtualizer({
@@ -334,22 +314,23 @@ function LoadedDiff({
       ? {
           prNextLine: () => focus(stepIndex(lineIndexes, focusedRow, 1)),
           prPreviousLine: () => focus(stepIndex(lineIndexes, focusedRow, -1)),
-          prNextHunk: () => focus(stepIndex(hunkIndexes, focusedRow, 1)),
-          prPreviousHunk: () => focus(stepIndex(hunkIndexes, focusedRow, -1)),
+          prNextHunk: () => focus(stepIndex(changeIndexes, focusedRow, 1)),
+          prPreviousHunk: () => focus(stepIndex(changeIndexes, focusedRow, -1)),
           prNextThread: () => focus(stepIndex(noteIndexes, focusedRow, 1)),
           prPreviousThread: () => focus(stepIndex(noteIndexes, focusedRow, -1)),
           prComment: () => commentAt(focusedRow),
         }
       : {},
+    ["prNextLine", "prPreviousLine", "prNextHunk", "prPreviousHunk"],
   );
 
   const maxChars = useMemo(() => {
     let longest = 0;
-    for (const hunk of diff.data?.hunks ?? []) {
-      for (const line of hunk.lines) longest = Math.max(longest, line.text.length);
+    for (const row of rows) {
+      if (row.type === "line") longest = Math.max(longest, row.line.text.length);
     }
     return longest;
-  }, [diff.data]);
+  }, [rows]);
   const scrollsSideways = layout === "unified" && !wrapLines;
 
   const renderRow = (row: DiffRow, index: number) => {
@@ -360,17 +341,6 @@ function LoadedDiff({
           <div className="flex h-[34px] items-center bg-[#111a2b] px-3 font-mono text-[13px] text-[#7f9bd6]">
             {row.header}
           </div>
-        );
-      case "gap":
-        return (
-          <GapRow
-            hidden={row.hidden}
-            canExpand={file.status !== "removed"}
-            onExpand={(edge) => expandGap(store, file.sha, row.gap.beforeHunk, edge, EXPAND_STEP)}
-            onExpandAll={() =>
-              expandGap(store, file.sha, row.gap.beforeHunk, "top", Number.POSITIVE_INFINITY)
-            }
-          />
         );
       case "line":
         return (
@@ -492,19 +462,27 @@ function LoadedDiff({
           versions.
         </div>
       )}
+      {context.error && (
+        <div
+          role="alert"
+          className="border-b border-[#3a3018] bg-[#1d190e] px-4 py-1.5 text-[13px] text-[#f2c464]"
+        >
+          Only the changed parts are shown. {context.error.message}
+        </div>
+      )}
       <div
         ref={scroller}
         role="grid"
         aria-label={`Diff of ${file.path}`}
         className="pr-diff min-h-0 flex-1 overflow-auto overscroll-contain bg-[#0b0d10]"
       >
-        {diff.isPending && <p className="m-4 text-[14px] text-[#a7b3c5]">Loading diff…</p>}
+        {loading && <Spinner label="Loading diff" />}
         {diff.error && (
           <p role="alert" className="m-4 text-[14px] text-[#f2a9ae]">
             {diff.error.message}
           </p>
         )}
-        {diff.data && rows.length === 0 && <Notice>No changes to show.</Notice>}
+        {!loading && diff.data && rows.length === 0 && <Notice>No changes to show.</Notice>}
         {rows.length > 0 && (
           <div
             className="relative"
@@ -547,57 +525,6 @@ function Wide({
       style={sideways && width ? { width } : undefined}
     >
       <div className="max-w-[880px]">{children}</div>
-    </div>
-  );
-}
-
-function GapRow({
-  hidden,
-  canExpand,
-  onExpand,
-  onExpandAll,
-}: {
-  hidden: number | null;
-  canExpand: boolean;
-  onExpand: (edge: "top" | "bottom") => void;
-  onExpandAll: () => void;
-}) {
-  return (
-    <div className="flex h-[34px] items-center gap-2 bg-[#0f1216] px-3 text-[13px] text-[#9aa6b8]">
-      {canExpand ? (
-        <>
-          <button
-            type="button"
-            aria-label="Show lines above"
-            title="Show 20 lines above"
-            className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#d7dfeb]"
-            onClick={() => onExpand("bottom")}
-          >
-            <ChevronsUpDown aria-hidden="true" className="size-4" />
-          </button>
-          <button
-            type="button"
-            aria-label="Show lines below"
-            title="Show 20 lines below"
-            className="grid place-items-center rounded border-0 bg-transparent p-0.5 hover:bg-[#1b2027] hover:text-[#d7dfeb]"
-            onClick={() => onExpand("top")}
-          >
-            <ChevronsDownUp aria-hidden="true" className="size-4" />
-          </button>
-        </>
-      ) : null}
-      <span>
-        {hidden === null ? "More lines" : `${hidden} hidden line${hidden === 1 ? "" : "s"}`}
-      </span>
-      {canExpand && (hidden === null || hidden > EXPAND_STEP) ? (
-        <button
-          type="button"
-          className="rounded border-0 bg-transparent px-1.5 py-0.5 text-[13px] text-[#8fb0e8] hover:bg-[#1b2027] hover:text-[#c9dafb]"
-          onClick={onExpandAll}
-        >
-          Show all
-        </button>
-      ) : null}
     </div>
   );
 }

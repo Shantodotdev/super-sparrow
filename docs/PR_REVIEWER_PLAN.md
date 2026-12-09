@@ -50,7 +50,7 @@ Super Sparrow already has the hard pieces:
 - **Live updates** from webhooks and SSE; Pulldash runs entirely in the browser and has no webhook listener.
 - **Server-side caching by SHA** and **pre-warming** of file lists when a push arrives.
 - **Pre-parsing the next and previous files** so `J`/`K` file switching is instant.
-- **Folding noisy files by default**: lockfiles (`bun.lock`, `package-lock.json`, `Cargo.lock`, `go.sum`), generated files (`routeTree.gen.ts`), minified bundles, snapshots, and very large diffs.
+- **Whole files**: every diff shows the full file, with its unchanged lines; nothing starts folded.
 - **Super Sparrow integration** (section 8): findings on the diff, the linked issue's plan beside it, and PR threads available to agents.
 
 ## 4. Database and Store
@@ -192,7 +192,7 @@ Typed functions over `desktopInvoke`. After each successful write it calls the P
   - `prewarm(files, index)` queues the next and previous files at low priority.
 - `web/src/lib/pr-file-utils.ts`:
   - `sortFilesLikeTree(files)`: folders before files, alphabetical within each.
-  - `isNoisyFile(file)`: lockfiles, generated files, build output, snapshots, and diffs over 1,500 changed lines, folded by default.
+  - `isNoisyFile(file)`: lockfiles, generated files, build output, snapshots, and diffs over 1,500 changed lines, which are not parsed ahead of being opened.
   - `fileViewedStatus(file, viewed)`: `"unviewed" | "viewed" | "changed"`.
 
 ### 7.3 Review store (`web/src/lib/pr-review-store.ts`)
@@ -202,7 +202,7 @@ A `useSyncExternalStore` store for short-lived interaction state only. Server da
 - `diffMode`: `"unified" | "split"` (also in `localStorage`).
 - `focusedRow`, `selection` (`{ startLine, endLine, side } | null`), `composer` (`{ path, line?, startLine?, side?, subjectType } | null`).
 - Unsent comment text, kept per PR in `sessionStorage` so an accidental reload or file switch does not lose it.
-- `expandedRanges` per file, `openedNoisyFiles`, `hideWhitespace`, `wrapLines`, `hideViewed`.
+- `hideWhitespace`, `wrapLines`, `hideViewed`.
 
 ### 7.4 Routes and queries
 
@@ -224,9 +224,9 @@ A `useSyncExternalStore` store for short-lived interaction state only. Server da
 4. **`pr-diff-viewer.tsx`**:
    - One virtual list of hunks, skip blocks, threads, findings, and the composer, with measured heights for threads and composers.
    - Unified and split layouts; split comments go to `LEFT` or `RIGHT` by column.
-   - A hover `+` on lines inside hunks and Shift+click for ranges. Lines shown by expanding context cannot take line comments (GitHub refuses them); the file header offers a **file comment** instead.
-   - "Show 20 more lines" and "Show all" on skip blocks, read at the merge base and head.
-   - A banner on folded noisy files, and on files whose diff was rebuilt because GitHub left out the patch.
+   - A hover `+` on lines inside hunks and Shift+click for ranges. Unchanged lines outside the hunks cannot take line comments (GitHub refuses them); the file header offers a **file comment** instead.
+   - Unchanged lines between hunks, read at the head.
+   - A banner on files whose diff was rebuilt because GitHub left out the patch.
    - **Changed since viewed** files offer "Show changes since I viewed it", diffing the file between the recorded head and the current head.
    - Whitespace-insensitive and wrapped-line modes, computed client-side.
 5. **`pr-thread.tsx` and `pr-comment-composer.tsx`**:
@@ -248,6 +248,12 @@ Shortcuts are defined in `server/internal/keyboard/definitions.json` in a "Pull 
 | `R`         | Comment on the focused line or selection     |
 | `X`         | Switch unified / split                       |
 | `T`         | File finder (GitHub's key for it)            |
+| `1` / `2`   | Files / Conversation tab                     |
+| `B`         | Show or hide the file tree                   |
+| `L`         | Show or hide the linked issue                |
+| `Z`         | Wrap long lines                              |
+| `O`         | Open on GitHub                               |
+| `U`         | Back to the pull request list                |
 | `Mod+Enter` | Post the comment                             |
 | `Escape`    | Close the composer or finder                 |
 

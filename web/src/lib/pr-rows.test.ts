@@ -1,6 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { parsePatch, skipGaps } from "./pr-diff";
-import { buildRows, lineRowIndexes, rowTarget, stepIndex, type RowInput } from "./pr-rows";
+import {
+  buildRows,
+  changeRowIndexes,
+  lineRowIndexes,
+  rowTarget,
+  stepIndex,
+  type RowInput,
+} from "./pr-rows";
 import type { ReviewThread } from "./pull-request-review";
 
 const patch = [
@@ -38,7 +45,6 @@ const input = (overrides: Partial<RowInput> = {}): RowInput => {
     hunks,
     gaps: skipGaps(hunks, null),
     mode: "unified",
-    expanded: {},
     contextFor: () => null,
     threads: [],
     findings: [],
@@ -48,25 +54,15 @@ const input = (overrides: Partial<RowInput> = {}): RowInput => {
 };
 
 describe("buildRows", () => {
-  test("puts the leading gap, hunk header, and lines in order", () => {
+  test("marks unfilled lines with a hunk header", () => {
     const rows = buildRows(input());
-    expect(rows.map((row) => row.type)).toEqual([
-      "gap",
-      "hunk",
-      "line",
-      "line",
-      "line",
-      "line",
-      "line",
-      "gap",
-    ]);
+    expect(rows.map((row) => row.type)).toEqual(["hunk", "line", "line", "line", "line", "line"]);
   });
 
   test("attaches threads after the line on their side", () => {
     const rows = buildRows(input({ threads: [thread("LEFT", 11), thread("RIGHT", 12)] }));
     const types = rows.map((row) => (row.type === "line" ? `${row.line.kind}` : row.type));
     expect(types).toEqual([
-      "gap",
       "hunk",
       "context",
       "del",
@@ -75,7 +71,6 @@ describe("buildRows", () => {
       "add",
       "threads",
       "context",
-      "gap",
     ]);
   });
 
@@ -105,27 +100,29 @@ describe("buildRows", () => {
     expect(before.type === "split" && before.right?.newLine).toBe(11);
   });
 
-  test("shows expanded context once the gap's text is loaded", () => {
+  test("fills the unchanged lines around hunks and drops the header", () => {
     const hunks = parsePatch(patch);
     const rows = buildRows(
       input({
         hunks,
         gaps: skipGaps(hunks, 20),
-        expanded: { 0: { top: 0, bottom: 2 } },
-        contextFor: (gap, from, to) =>
-          Array.from({ length: to - from }, (_, index) => ({
+        contextFor: (gap) =>
+          Array.from({ length: gap.count! }, (_, index) => ({
             kind: "context" as const,
-            oldLine: gap.oldStart + from + index,
-            newLine: gap.newStart + from + index,
+            oldLine: gap.oldStart + index,
+            newLine: gap.newStart + index,
             text: "ctx",
             tokens: [],
             inHunk: false,
           })),
       }),
     );
-    expect(rows.slice(0, 4).map((row) => row.type)).toEqual(["gap", "line", "line", "hunk"]);
-    const gap = rows[0]!;
-    expect(gap.type === "gap" && gap.hidden).toBe(7);
+    expect(rows.every((row) => row.type === "line")).toBe(true);
+    const numbers = rows.flatMap((row) =>
+      row.type === "line" && row.line.newLine !== null ? [row.line.newLine] : [],
+    );
+    expect(numbers).toEqual(Array.from({ length: 20 }, (_, index) => index + 1));
+    expect(changeRowIndexes(rows)).toEqual([10]);
   });
 });
 

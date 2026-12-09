@@ -7,14 +7,21 @@ import { FileTree } from "../components/pr-review/file-tree";
 import { Conversation } from "../components/pr-review/conversation";
 import { IssuePanel } from "../components/pr-review/issue-panel";
 import { MaterialIcon } from "../components/pr-review/material-icon";
+import { ViewedMark } from "../components/pr-review/viewed-mark";
 import { ReviewHeader, ReviewToolbar } from "../components/pr-review/review-header";
 import { useGitHubWrites, useWriteAccess } from "../components/pr-review/use-github-writes";
 import { useShortcutKeys } from "../components/shortcuts";
+import { FileTreeSkeleton, PullRequestSkeleton, Spinner } from "../components/skeleton";
 import { useProject } from "../hooks/use-project";
-import { formatCount } from "../lib/format";
+import { formatCount, webUrl } from "../lib/format";
 import type { PullRequestFile } from "../lib/pr-diff";
 import { fileViewedStatus, sortFilesLikeTree } from "../lib/pr-file-utils";
-import { createReviewStore, setDiffMode, useReviewStore } from "../lib/pr-review-store";
+import {
+  createReviewStore,
+  setDiffMode,
+  toggleWrapLines,
+  useReviewStore,
+} from "../lib/pr-review-store";
 import { findingsByThread, threadsByPath } from "../lib/pull-request-review";
 import { useMediaQuery } from "../lib/use-media-query";
 import type { Finding } from "../lib/types";
@@ -146,10 +153,25 @@ function PullRequestReviewPage() {
       viewed,
     });
 
+  useShortcutKeys({
+    prFilesTab: () => {
+      if (conversation) void navigate({ search: { file: search.file } });
+    },
+    prConversationTab: () => {
+      if (!conversation) void navigate({ search: { file: search.file, view: "conversation" } });
+    },
+    prOpenGitHub: () => {
+      const url = webUrl(pull?.url ?? "");
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+    },
+  });
   useShortcutKeys(
     conversation
       ? {}
       : {
+          prToggleTree: () => setTreeChoice(!treeOpen),
+          prToggleIssue: () => setIssuePanelChoice(!issuePanelOpen),
+          prToggleWrap: () => toggleWrapLines(store),
           prNextFile: () => step(1),
           prPreviousFile: () => step(-1),
           prToggleSplit: () =>
@@ -167,15 +189,10 @@ function PullRequestReviewPage() {
             if (nextUnviewed) select(nextUnviewed.path);
           },
         },
+    ["prNextFile", "prPreviousFile"],
   );
 
-  if (review.isPending) {
-    return (
-      <div className="pr-review p-8 text-[14px] text-[#a7b3c5]" role="status">
-        Loading pull request…
-      </div>
-    );
-  }
+  if (review.isPending) return <PullRequestSkeleton conversation={conversation} />;
   if (review.error) {
     return (
       <div className="pr-review p-8 text-[14px] text-[#f2a9ae]" role="alert">
@@ -248,7 +265,7 @@ function PullRequestReviewPage() {
             hidden={!treeOpen}
             className="flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
           >
-            {files.isPending && <p className="m-3 text-[14px] text-[#a7b3c5]">Loading files…</p>}
+            {files.isPending && <FileTreeSkeleton />}
             {files.error && (
               <p role="alert" className="m-3 text-[14px] text-[#f2a9ae]">
                 {files.error.message}
@@ -315,6 +332,8 @@ function PullRequestReviewPage() {
                   linkedIssue={linkedIssue}
                 />
               </>
+            ) : files.isPending ? (
+              <Spinner label="Loading diff" />
             ) : (
               files.data && <p className="m-6 text-[14px] text-[#a7b3c5]">No changed files.</p>
             )}
@@ -379,21 +398,29 @@ function FileHeader({
       </span>
       <button
         type="button"
-        className="rounded-md border border-[#2a2f39] bg-transparent px-2 py-1 text-[13.5px] text-[#b6c2d3] hover:bg-[#171a20] hover:text-[#e3e9f2]"
+        className="rounded-full border border-[#2a2f39] bg-transparent px-3.5 py-1 text-[13.5px] font-medium text-[#b6c2d3] hover:bg-[#171a20] hover:text-white"
         onClick={onCommentOnFile}
       >
         Comment on file
       </button>
       {canMarkViewed && (
-        <label className="inline-flex cursor-pointer items-center gap-1.5 text-[14px] text-[#c5cfdd]">
-          <input
-            type="checkbox"
-            checked={viewed === "viewed"}
-            onChange={() => onToggleViewed(viewed !== "viewed")}
-            className="size-4 accent-[#426fff]"
-          />
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={viewed === "viewed"}
+          title="Mark viewed (V)"
+          onClick={() => onToggleViewed(viewed !== "viewed")}
+          className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1 text-[13.5px] font-medium ${
+            viewed === "viewed"
+              ? "border-[#1f6b45] bg-[#10281d] text-[#4ee39a]"
+              : viewed === "changed"
+                ? "border-[#6b5219] bg-[#241d0c] text-[#f2c464]"
+                : "border-[#2a2f39] bg-transparent text-[#b6c2d3] hover:border-[#1f6b45] hover:text-white"
+          }`}
+        >
+          <ViewedMark checked={viewed === "viewed"} />
           {viewed === "changed" ? "Changed since viewed" : "Viewed"}
-        </label>
+        </button>
       )}
     </div>
   );

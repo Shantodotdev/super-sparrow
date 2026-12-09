@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect, useRef } from "react";
 import { ChevronDown, ChevronRight, MessageSquare } from "lucide-react";
 import type { PullRequestFile, ViewedFile } from "../../lib/pr-diff";
 import {
@@ -8,6 +8,7 @@ import {
   type ViewedStatus,
 } from "../../lib/pr-file-utils";
 import { MaterialIcon } from "./material-icon";
+import { ViewedMark } from "./viewed-mark";
 
 const statusLetters: Record<string, { letter: string; className: string }> = {
   added: { letter: "A", className: "text-[#2ee68a]" },
@@ -62,6 +63,12 @@ export function FileTree({
     );
   }, [files, filter, hideViewed, viewedByPath, selectedPath]);
   const tree = useMemo(() => buildFileTree(visible), [visible]);
+
+  // Keeps the open file in view when shortcuts move through the tree.
+  const list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    list.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [selectedPath]);
 
   const filesUnder = (node: FileTreeNode): PullRequestFile[] =>
     node.file ? [node.file] : node.children.flatMap(filesUnder);
@@ -206,7 +213,10 @@ export function FileTree({
           </span>
         </div>
       </div>
-      <ul className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0 py-1">
+      <ul
+        ref={list}
+        className="m-0 min-h-0 flex-1 list-none overflow-y-auto overscroll-contain p-0 py-1"
+      >
         {tree.map((node) => renderNode(node, 0))}
         {visible.length === 0 && (
           <li className="px-3 py-2 text-[14px] text-[#a7b3c5]">No files match.</li>
@@ -245,21 +255,7 @@ function ViewedToggle({
           : "text-[#8e9bae] opacity-0 group-hover:opacity-100 hover:text-[#2ee68a]"
       }`}
     >
-      {/* One SVG drawn at its own size: a CSS border with a scaled icon inside renders blurry. */}
-      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none">
-        {checked ? (
-          <circle cx="8" cy="8" r="7" fill="currentColor" />
-        ) : (
-          <circle cx="8" cy="8" r="6.25" stroke="currentColor" strokeWidth="1.5" />
-        )}
-        <path
-          d="M5 8.25 7 10.25 11 6"
-          stroke={checked ? "#fff" : "currentColor"}
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
+      <ViewedMark checked={checked} />
     </button>
   );
 }
