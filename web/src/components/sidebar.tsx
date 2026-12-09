@@ -80,6 +80,7 @@ export function Sidebar() {
                       to="/$projectSlug/issues"
                       params={{ projectSlug: project.slug }}
                       icon="list-todo"
+                      iconClassName="text-[#4fc3f7]"
                       label="Issues"
                       active={projectSlug === project.slug && section === "issues"}
                     />
@@ -87,6 +88,7 @@ export function Sidebar() {
                       to="/$projectSlug/pulls"
                       params={{ projectSlug: project.slug }}
                       icon="git-pull-request"
+                      iconClassName="text-[#a574ff]"
                       label="Pull requests"
                       active={projectSlug === project.slug && section === "pulls"}
                     />
@@ -94,6 +96,7 @@ export function Sidebar() {
                       to="/$projectSlug/milestones"
                       params={{ projectSlug: project.slug }}
                       icon="target"
+                      iconClassName="text-[#f2c464]"
                       label="Milestones"
                       active={projectSlug === project.slug && section === "milestones"}
                     />

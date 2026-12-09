@@ -5,12 +5,20 @@ type NavItemProps = {
   to: LinkProps["to"];
   params?: LinkProps["params"];
   icon: IconName;
+  iconClassName?: string;
   label: string;
   active?: boolean;
 };
 
 /** A sidebar link; `active` marks the section the current route belongs to. */
-export function NavItem({ to, params, icon, label, active = false }: NavItemProps) {
+export function NavItem({
+  to,
+  params,
+  icon,
+  iconClassName = "",
+  label,
+  active = false,
+}: NavItemProps) {
   return (
     // An empty activeProps turns off the Link's own "active" class; the section decides instead.
     <Link
@@ -21,7 +29,7 @@ export function NavItem({ to, params, icon, label, active = false }: NavItemProp
     >
       <Icon
         name={icon}
-        className="w-[17px] text-center text-[19px] leading-none rail:text-[20px]"
+        className={`w-[17px] text-center text-[19px] leading-none rail:text-[20px] ${iconClassName}`}
       />
       {label}
     </Link>
