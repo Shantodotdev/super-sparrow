@@ -5,6 +5,7 @@
 mod capture;
 mod cli_login;
 mod dropped_files;
+mod external_links;
 mod gh_cli;
 mod server_url;
 mod settings;
@@ -384,6 +385,7 @@ fn connect(app: &AppHandle, server: url::Url, show: bool) -> tauri::Result<()> {
         .disable_drag_drop_handler()
         // A file dropped where the page takes no drop would replace the app with the file.
         .on_navigation(|url| url.scheme() != "file")
+        .on_new_window(external_links::open_in_browser)
         .on_page_load(move |window, payload| {
             capture::restore_if_capturing(&window);
             if payload.event() == PageLoadEvent::Finished
@@ -436,6 +438,7 @@ fn open_capture(app: &AppHandle, server: &url::Url) -> tauri::Result<WebviewWind
         .disable_drag_drop_handler()
         // A file dropped where the page takes no drop would replace the app with the file.
         .on_navigation(|url| url.scheme() != "file")
+        .on_new_window(external_links::open_in_browser)
         .on_page_load(move |window, payload| {
             capture::restore_if_capturing(&window);
             if payload.event() == PageLoadEvent::Finished
