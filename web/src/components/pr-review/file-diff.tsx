@@ -575,7 +575,7 @@ function LineNumber({
       disabled={!commentable || value === null}
       onClick={onComment}
       title={commentable ? "Comment on this line (Shift+click to extend)" : undefined}
-      className={`relative w-[60px] shrink-0 border-0 px-2 text-right font-mono text-[12.5px] text-[#5d6878] select-none enabled:cursor-pointer enabled:hover:text-[#d7dfeb] ${gutterBackgrounds[kind]}`}
+      className={`relative w-[60px] shrink-0 border-0 px-2 text-right font-mono text-[12.5px] text-[#8b98ab] select-none enabled:cursor-pointer enabled:hover:text-[#eef2f8] ${gutterBackgrounds[kind]}`}
     >
       {commentable && value !== null && (
         <MessageSquarePlus
@@ -608,7 +608,7 @@ function UnifiedLine({
       role="row"
       aria-selected={focused}
       onMouseDown={onFocus}
-      className={`group flex min-h-[22px] font-mono text-[13.5px] leading-[22px] ${lineBackgrounds[line.kind]} ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""} ${line.inHunk ? "" : "opacity-80"}`}
+      className={`group flex min-h-[22px] font-mono text-[13.5px] leading-[22px] ${lineBackgrounds[line.kind]} ${focused ? "outline outline-1 -outline-offset-1 outline-[#426fff]" : ""}`}
     >
       <LineNumber
         value={line.oldLine}
@@ -626,7 +626,7 @@ function UnifiedLine({
         {markers[line.kind]}
       </span>
       <code
-        className={`min-w-0 flex-1 pr-4 text-[#d7dfeb] ${wrap ? "wrap-anywhere whitespace-pre-wrap" : "whitespace-pre"}`}
+        className={`min-w-0 flex-1 pr-4 text-[#eef2f8] ${wrap ? "wrap-anywhere whitespace-pre-wrap" : "whitespace-pre"}`}
       >
         <Tokens tokens={line.tokens} text={line.text} kind={line.kind} />
       </code>
@@ -660,7 +660,7 @@ function SplitLine({
         <span className="w-5 shrink-0 text-center text-[#9aa6b8] select-none">
           {line ? markers[kind] : ""}
         </span>
-        <code className="min-w-0 flex-1 pr-3 wrap-anywhere whitespace-pre-wrap text-[#d7dfeb]">
+        <code className="min-w-0 flex-1 pr-3 wrap-anywhere whitespace-pre-wrap text-[#eef2f8]">
           {line && <Tokens tokens={line.tokens} text={line.text} kind={kind} />}
         </code>
       </div>

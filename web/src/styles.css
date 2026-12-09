@@ -252,14 +252,14 @@
 .tok.prolog,
 .tok.doctype,
 .tok.cdata {
-  color: #6b7686;
+  color: #8e9db3;
   font-style: italic;
 }
 
 .tok.keyword,
 .tok.atrule,
 .tok.important {
-  color: #c792ea;
+  color: #d9a6ff;
 }
 
 .tok.important {
@@ -270,54 +270,54 @@
 .tok.char,
 .tok.attr-value,
 .tok.inserted {
-  color: #a5d6a7;
+  color: #b4e6a0;
 }
 
 .tok.number,
 .tok.boolean,
 .tok.constant,
 .tok.symbol {
-  color: #f2a572;
+  color: #ffb780;
 }
 
 .tok.function,
 .tok.builtin {
-  color: #82aaff;
+  color: #8db6ff;
 }
 
 .tok.class-name,
 .tok.maybe-class-name {
-  color: #ffd479;
+  color: #ffe08f;
 }
 
 .tok.operator,
 .tok.entity,
 .tok.url {
-  color: #89ddff;
+  color: #8fe3ff;
 }
 
 .tok.punctuation {
-  color: #9aa7b8;
+  color: #c4cedc;
 }
 
 .tok.property,
 .tok.variable,
 .tok.parameter {
-  color: #d7dfeb;
+  color: #eef2f8;
 }
 
 .tok.tag,
 .tok.selector,
 .tok.deleted {
-  color: #f07178;
+  color: #ff8087;
 }
 
 .tok.attr-name {
-  color: #ffcb6b;
+  color: #ffd580;
 }
 
 .tok.regex {
-  color: #7fdbca;
+  color: #8fe8d6;
 }
 
 .tok-changed-add {
