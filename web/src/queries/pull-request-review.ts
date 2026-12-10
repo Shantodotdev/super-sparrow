@@ -6,6 +6,7 @@ import type {
   CheckLog,
   FileContent,
   PullRequestCheck,
+  PullRequestCommits,
   PullRequestFiles,
   PullRequestReview,
 } from "../lib/pull-request-review";
@@ -28,6 +29,25 @@ export const pullRequestFilesQuery = (projectKey: string, pullID: number, headSH
   queryOptions({
     queryKey: ["pull-request-files", pullID, headSHA, projectKey],
     queryFn: () => apiGet<PullRequestFiles>(`${base(projectKey, pullID)}/files`),
+    staleTime: Infinity,
+  });
+
+/** The pull request's commits at one head, oldest first; fixed for that head, so never stale. */
+export const pullRequestCommitsQuery = (projectKey: string, pullID: number, headSHA: string) =>
+  queryOptions({
+    queryKey: ["pull-request-commits", pullID, headSHA, projectKey],
+    queryFn: () => apiGet<PullRequestCommits>(`${base(projectKey, pullID)}/commits`),
+    staleTime: Infinity,
+  });
+
+/** The files one commit changes against its first parent. A commit never changes. */
+export const pullRequestCommitFilesQuery = (projectKey: string, pullID: number, sha: string) =>
+  queryOptions({
+    queryKey: ["pull-request-commit-files", pullID, sha, projectKey],
+    queryFn: () =>
+      apiGet<PullRequestFiles>(
+        `${base(projectKey, pullID)}/commits/${encodeURIComponent(sha)}/files`,
+      ),
     staleTime: Infinity,
   });
 

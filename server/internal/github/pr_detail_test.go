@@ -310,10 +310,11 @@ func TestPullRequestDetailNeedsTheAppAndAnInstalledRepository(t *testing.T) {
 	}
 }
 
-// filesRoutes sets 250 changed files over three pages, among them a binary file, a file whose patch GitHub left out, and a rename.
+// filesRoutes sets 250 changed files over three pages and no commits, among them a binary file, a file whose patch GitHub left out, and a rename.
 func (h *harness) filesRoutes(head string, changed int) {
 	h.fake.set("GET /repos/acme/widgets/pulls/3", map[string]any{"changed_files": changed, "head": map[string]any{"sha": head}, "base": map[string]any{"sha": baseOid}})
 	h.fake.set(h.comparePath(head), comparison(mergeBase))
+	h.fake.set("GET /repos/acme/widgets/pulls/3/commits?per_page=100&page=1", []any{})
 	for page := 1; page <= 3; page++ {
 		count := 100
 		if page == 3 {
@@ -487,6 +488,8 @@ func TestFileContentReadsHeadMergeBaseAndViewedHeads(t *testing.T) {
 	if got, err := content(longHead, "src/a.go"); err != nil || got.Content != "package a\n" {
 		t.Fatalf("viewed head content = %+v, %v", got, err)
 	}
+	// The old head was force-pushed away, so it is no longer one of the pull request's commits.
+	h.commitsRoutes(newHead, []string{newHead}, 1)
 	other := store.Actor{ID: "someone-else"}
 	_, err = h.service.GetPullRequestFileContent(ctx, "WP", pull.ID, other.ID, longHead, "src/a.go")
 	var validation *store.ValidationError

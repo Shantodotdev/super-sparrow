@@ -259,7 +259,8 @@ func (s *Service) ListPullRequestFiles(ctx context.Context, projectKey string, p
 }
 
 // GetPullRequestFileContent returns a file of the pull request's repository at ref, which must be
-// the pull request's merge base or head, or a head the person marked files viewed at. path is
+// the pull request's merge base or head, one of its commits or their parents, or a head the
+// person marked files viewed at. path is
 // relative to the repository root.
 func (s *Service) GetPullRequestFileContent(ctx context.Context, projectKey string, pullID int64, personID, ref, path string) (FileContent, error) {
 	ref = strings.ToLower(ref)
@@ -318,8 +319,9 @@ func validateFilePath(path string) error {
 	return nil
 }
 
-// requireReadableRef refuses a ref other than the pull request's head, its merge base, or a head
-// the person marked files viewed at, so the endpoint cannot read arbitrary commits.
+// requireReadableRef refuses a ref other than the pull request's head, its merge base, one of its
+// commits or their first parents, or a head the person marked files viewed at, so the endpoint
+// cannot read arbitrary commits.
 func (s *Service) requireReadableRef(ctx context.Context, repository store.GitHubRepository, pr store.GitHubPullRequest, personID, ref string) error {
 	if ref == pr.HeadSHA {
 		return nil
@@ -340,7 +342,18 @@ func (s *Service) requireReadableRef(ctx context.Context, repository store.GitHu
 	if ref == files.MergeBaseSHA || ref == files.HeadSHA {
 		return nil
 	}
-	return &store.ValidationError{Field: "ref", Message: "must be the pull request's head, its merge base, or a head you viewed files at"}
+
+	// A commit's diff reads the commit and its parent.
+	commits, err := s.pullCommits(ctx, repository, pr.Number, pr.HeadSHA)
+	if err != nil {
+		return err
+	}
+	for _, commit := range commits.Commits {
+		if ref == commit.SHA || ref == commit.ParentSHA {
+			return nil
+		}
+	}
+	return &store.ValidationError{Field: "ref", Message: "must be the pull request's head, its merge base, one of its commits or their parents, or a head you viewed files at"}
 }
 
 // pullDetail returns a pull request's detail from the cache, or reads it from GitHub. Callers
@@ -385,13 +398,7 @@ func (s *Service) pullFiles(ctx context.Context, repository store.GitHubReposito
 			return nil, err
 		}
 
-		size := 256
-		for _, file := range files.Files {
-			size += len(file.Path) + len(file.SHA) + 160
-			if file.Patch != nil {
-				size += len(*file.Patch)
-			}
-		}
+		size := filesSize(files)
 		s.cache.files.put(filesKey{repositoryID: repository.ID, number: number, headSHA: files.HeadSHA}, files, size)
 		s.cache.files.put(key, files, size)
 		return files, nil
@@ -468,15 +475,6 @@ func (s *Service) fetchFiles(ctx context.Context, repository store.GitHubReposit
 		return nil, err
 	}
 
-	type changedFile struct {
-		Filename         string  `json:"filename"`
-		PreviousFilename string  `json:"previous_filename"`
-		Status           string  `json:"status"`
-		SHA              string  `json:"sha"`
-		Additions        int     `json:"additions"`
-		Deletions        int     `json:"deletions"`
-		Patch            *string `json:"patch"`
-	}
 	result := &PullRequestFiles{HeadSHA: pull.Head.SHA, MergeBaseSHA: mergeBase, Files: []PullRequestFile{}}
 	for page := 1; page <= maxFilePages; page++ {
 		var listed []changedFile
@@ -486,22 +484,7 @@ func (s *Service) fetchFiles(ctx context.Context, repository store.GitHubReposit
 		}
 
 		for _, item := range listed {
-			file := PullRequestFile{Path: item.Filename, Status: item.Status, SHA: item.SHA, Additions: item.Additions, Deletions: item.Deletions}
-			if item.PreviousFilename != "" {
-				previous := item.PreviousFilename
-				file.PreviousPath = &previous
-			}
-			switch {
-			case item.Patch != nil:
-				file.Patch = item.Patch
-			case item.Additions+item.Deletions == 0 && item.Status == "renamed":
-				// A rename without changes has no patch and nothing to show.
-			case item.Additions+item.Deletions == 0:
-				file.Binary = true
-			default:
-				file.PatchMissing = true
-			}
-			result.Files = append(result.Files, file)
+			result.Files = append(result.Files, item.convert())
 		}
 		if len(listed) < pageSize {
 			break
@@ -509,6 +492,38 @@ func (s *Service) fetchFiles(ctx context.Context, repository store.GitHubReposit
 	}
 	result.Truncated = pull.ChangedFiles > len(result.Files)
 	return result, nil
+}
+
+// changedFile is a file as GitHub lists it among a pull request's or a commit's changes.
+type changedFile struct {
+	Filename         string  `json:"filename"`
+	PreviousFilename string  `json:"previous_filename"`
+	Status           string  `json:"status"`
+	SHA              string  `json:"sha"`
+	Additions        int     `json:"additions"`
+	Deletions        int     `json:"deletions"`
+	Patch            *string `json:"patch"`
+}
+
+// convert tells a binary file, a file whose patch GitHub left out, and a rename without changes
+// apart, since GitHub sends none of them a patch.
+func (item changedFile) convert() PullRequestFile {
+	file := PullRequestFile{Path: item.Filename, Status: item.Status, SHA: item.SHA, Additions: item.Additions, Deletions: item.Deletions}
+	if item.PreviousFilename != "" {
+		previous := item.PreviousFilename
+		file.PreviousPath = &previous
+	}
+	switch {
+	case item.Patch != nil:
+		file.Patch = item.Patch
+	case item.Additions+item.Deletions == 0 && item.Status == "renamed":
+		// A rename without changes has no patch and nothing to show.
+	case item.Additions+item.Deletions == 0:
+		file.Binary = true
+	default:
+		file.PatchMissing = true
+	}
+	return file
 }
 
 // fetchContent reads a file at a commit. A file over the size limit comes back as too large, and

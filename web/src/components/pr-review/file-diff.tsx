@@ -148,6 +148,7 @@ function LoadedDiff({
       pullID,
       file.path,
       file.sha,
+      mergeBaseSHA,
       hideWhitespace,
       showingSinceViewed ? viewed!.head_sha : "",
     ],
@@ -174,7 +175,7 @@ function LoadedDiff({
           file.status === "removed" ? "" : readText(headSHA, file.path),
         ]);
         return parseFileDiff({
-          key: `${file.sha}:full`,
+          key: `${mergeBaseSHA}..${file.sha}:full`,
           path: file.path,
           oldText,
           newText,
@@ -183,7 +184,7 @@ function LoadedDiff({
         });
       }
       return parseFileDiff({
-        key: `${file.sha}:${file.path}`,
+        key: `${mergeBaseSHA}..${file.sha}:${file.path}`,
         path: file.path,
         patch: file.patch ?? "",
         ignoreWhitespace: hideWhitespace,
@@ -217,7 +218,11 @@ function LoadedDiff({
     prewarm(
       neighbours
         .filter((item) => item.patch && !item.binary && !isNoisyFile(item))
-        .map((item) => ({ key: `${item.sha}:${item.path}`, path: item.path, patch: item.patch })),
+        .map((item) => ({
+          key: `${mergeBaseSHA}..${item.sha}:${item.path}`,
+          path: item.path,
+          patch: item.patch,
+        })),
     );
   }, [neighbours]);
 

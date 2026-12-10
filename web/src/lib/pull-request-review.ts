@@ -87,6 +87,24 @@ export type PullRequestFiles = {
   files: PullRequestFile[];
 };
 
+export type PullRequestCommit = {
+  sha: string;
+  /** The commit's first parent, empty for a root commit. */
+  parent_sha: string;
+  message: string;
+  /** The GitHub account the commit is linked to, or null when GitHub links it to none. */
+  author: GitHubAuthor | null;
+  author_name: string;
+  authored_at: string;
+  committed_at: string;
+};
+
+export type PullRequestCommits = {
+  head_sha: string;
+  truncated: boolean;
+  commits: PullRequestCommit[];
+};
+
 export type FileContent = {
   path: string;
   ref: string;

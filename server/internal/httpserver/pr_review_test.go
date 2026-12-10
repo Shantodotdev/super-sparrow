@@ -83,6 +83,15 @@ func fakeGitHubAPI(t *testing.T) *httptest.Server {
 				map[string]any{"filename": "src/a.go", "status": "modified", "sha": "blob-a", "additions": 3, "deletions": 1, "patch": "@@ -1 +1 @@\n-a\n+b"},
 				map[string]any{"filename": "logo.png", "status": "added", "sha": "blob-logo", "additions": 0, "deletions": 0},
 			})
+		case route == "GET /repos/acme/widgets/pulls/3/commits?per_page=100&page=1":
+			write([]any{map[string]any{
+				"sha": reviewHead, "parents": []any{map[string]any{"sha": reviewMergeBase}}, "author": map[string]any{"login": "maxm", "avatar_url": "https://avatars.example/maxm"},
+				"commit": map[string]any{"message": "Add meta comments", "author": map[string]any{"name": "Max M", "date": "2026-05-01T11:00:00Z"}, "committer": map[string]any{"date": "2026-05-01T11:00:00Z"}},
+			}})
+		case route == "GET /repos/acme/widgets/commits/"+reviewHead+"?per_page=100&page=1":
+			write(map[string]any{"files": []any{
+				map[string]any{"filename": "src/a.go", "status": "modified", "sha": "blob-a", "additions": 3, "deletions": 1, "patch": "@@ -1 +1 @@\n-a\n+b"},
+			}})
 		case strings.HasPrefix(route, "GET /repos/acme/widgets/contents/src/a.go?ref="):
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = io.WriteString(w, "package a\n")
@@ -234,6 +243,37 @@ func TestPullRequestReviewEndpointsReadFromGitHub(t *testing.T) {
 	wantField(t, a.request(http.MethodGet, base+"/file-content?ref="+reviewHead, a.member, nil), "path")
 	wantStatus(t, a.request(http.MethodGet, base+"/file-content?ref="+reviewHead+"&path=missing.go", a.member, nil), http.StatusNotFound)
 
+	var commits struct {
+		HeadSHA string `json:"head_sha"`
+		Commits []struct {
+			SHA        string `json:"sha"`
+			ParentSHA  string `json:"parent_sha"`
+			Message    string `json:"message"`
+			AuthorName string `json:"author_name"`
+			Author     *struct {
+				Login string `json:"login"`
+			} `json:"author"`
+		} `json:"commits"`
+	}
+	a.call(http.MethodGet, base+"/commits", a.member, nil, http.StatusOK, &commits)
+	if commits.HeadSHA != reviewHead || len(commits.Commits) != 1 || commits.Commits[0].ParentSHA != reviewMergeBase ||
+		commits.Commits[0].Message != "Add meta comments" || commits.Commits[0].Author == nil || commits.Commits[0].Author.Login != "maxm" {
+		t.Fatalf("commits = %+v", commits)
+	}
+	var commitFiles struct {
+		HeadSHA      string `json:"head_sha"`
+		MergeBaseSHA string `json:"merge_base_sha"`
+		Files        []struct {
+			Path string `json:"path"`
+		} `json:"files"`
+	}
+	a.call(http.MethodGet, base+"/commits/"+reviewHead+"/files", a.member, nil, http.StatusOK, &commitFiles)
+	if commitFiles.HeadSHA != reviewHead || commitFiles.MergeBaseSHA != reviewMergeBase || len(commitFiles.Files) != 1 || commitFiles.Files[0].Path != "src/a.go" {
+		t.Fatalf("commit files = %+v", commitFiles)
+	}
+	wantField(t, a.request(http.MethodGet, base+"/commits/main/files", a.member, nil), "sha")
+	wantStatus(t, a.request(http.MethodGet, base+"/commits/"+strings.Repeat("9", 40)+"/files", a.member, nil), http.StatusNotFound)
+
 	var refreshed struct {
 		PullRequest map[string]any `json:"pull_request"`
 		Detail      map[string]any `json:"detail"`
@@ -253,7 +293,7 @@ func TestPullRequestReviewEndpointsRefuseWhatDoesNotBelong(t *testing.T) {
 	a.call(http.MethodPost, "/api/projects", a.member, map[string]string{"key": "ot", "name": "Other"}, http.StatusCreated, nil)
 	base := fmt.Sprintf("/api/projects/WP/pull-requests/%d", pull.ID)
 
-	for _, path := range []string{"", "/files", "/file-content?ref=" + reviewHead + "&path=a.go"} {
+	for _, path := range []string{"", "/files", "/file-content?ref=" + reviewHead + "&path=a.go", "/commits", "/commits/" + reviewHead + "/files"} {
 		wantField(t, a.request(http.MethodGet, "/api/projects/WP/pull-requests/abc"+path, a.member, nil), "id")
 		wantField(t, a.request(http.MethodGet, "/api/projects/WP/pull-requests/0"+path, a.member, nil), "id")
 		wantStatus(t, a.request(http.MethodGet, "/api/projects/WP/pull-requests/999"+path, a.member, nil), http.StatusNotFound)
@@ -345,7 +385,7 @@ func TestPullRequestReviewReadsNeedTheApp(t *testing.T) {
 	pull := a.pullRequestsOf(a.member, "open")[0]
 	base := fmt.Sprintf("/api/projects/WP/pull-requests/%d", pull.ID)
 
-	for _, path := range []string{"", "/files", "/file-content?ref=" + reviewHead + "&path=a.go"} {
+	for _, path := range []string{"", "/files", "/file-content?ref=" + reviewHead + "&path=a.go", "/commits", "/commits/" + reviewHead + "/files"} {
 		wantStatus(t, a.request(http.MethodGet, base+path, a.member, nil), http.StatusNotFound)
 	}
 	wantStatus(t, a.request(http.MethodPost, base+"/refresh", a.member, nil), http.StatusNotFound)

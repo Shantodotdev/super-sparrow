@@ -18,6 +18,8 @@ const (
 	contentCacheBytes   = 64 << 20
 	detailCacheEntries  = 256
 	detailCacheBytes    = 32 << 20
+	commitsCacheEntries = 128
+	commitsCacheBytes   = 8 << 20
 
 	// fetchTimeout bounds one shared fetch from GitHub, which runs on behalf of every caller waiting for it.
 	prewarmJobs = 2
@@ -37,6 +39,11 @@ type contentKey struct {
 	path         string
 }
 
+type commitKey struct {
+	repositoryID int64
+	sha          string
+}
+
 type detailKey struct {
 	repositoryID int64
 	number       int
@@ -49,6 +56,9 @@ type prCache struct {
 	files    *lruCache[filesKey, *PullRequestFiles]
 	contents *lruCache[contentKey, FileContent]
 	details  *lruCache[detailKey, *PullRequestDetail]
+	commits  *lruCache[filesKey, *PullRequestCommits]
+	// commitFiles holds one commit's changes, which never change for the same commit.
+	commitFiles *lruCache[commitKey, *PullRequestFiles]
 
 	flights flightGroup
 	// warming limits how many pre-warming reads run at once.
@@ -59,11 +69,13 @@ type prCache struct {
 
 func newPRCache(now func() time.Time, jobs *sync.WaitGroup) *prCache {
 	return &prCache{
-		flights:  flightGroup{jobs: jobs},
-		warming:  make(chan struct{}, prewarmJobs),
-		files:    newLRUCache[filesKey, *PullRequestFiles](filesCacheEntries, filesCacheBytes, 0, now),
-		contents: newLRUCache[contentKey, FileContent](contentCacheEntries, contentCacheBytes, 0, now),
-		details:  newLRUCache[detailKey, *PullRequestDetail](detailCacheEntries, detailCacheBytes, detailTTL, now),
+		flights:     flightGroup{jobs: jobs},
+		warming:     make(chan struct{}, prewarmJobs),
+		files:       newLRUCache[filesKey, *PullRequestFiles](filesCacheEntries, filesCacheBytes, 0, now),
+		contents:    newLRUCache[contentKey, FileContent](contentCacheEntries, contentCacheBytes, 0, now),
+		details:     newLRUCache[detailKey, *PullRequestDetail](detailCacheEntries, detailCacheBytes, detailTTL, now),
+		commits:     newLRUCache[filesKey, *PullRequestCommits](commitsCacheEntries, commitsCacheBytes, 0, now),
+		commitFiles: newLRUCache[commitKey, *PullRequestFiles](filesCacheEntries, filesCacheBytes, 0, now),
 	}
 }
 

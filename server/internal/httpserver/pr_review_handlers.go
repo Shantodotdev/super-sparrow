@@ -72,6 +72,42 @@ func (s *server) listPullRequestFiles(w http.ResponseWriter, r *http.Request) er
 	return nil
 }
 
+// listPullRequestCommits returns a pull request's commits, oldest first.
+func (s *server) listPullRequestCommits(w http.ResponseWriter, r *http.Request) error {
+	id, err := pullRequestFromPath(r)
+	if err != nil {
+		return err
+	}
+	if err := s.requireGitHubApp(); err != nil {
+		return err
+	}
+
+	commits, err := s.github.ListPullRequestCommits(r.Context(), r.PathValue("key"), id)
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, commits)
+	return nil
+}
+
+// listPullRequestCommitFiles returns the files one commit of a pull request changes.
+func (s *server) listPullRequestCommitFiles(w http.ResponseWriter, r *http.Request) error {
+	id, err := pullRequestFromPath(r)
+	if err != nil {
+		return err
+	}
+	if err := s.requireGitHubApp(); err != nil {
+		return err
+	}
+
+	files, err := s.github.ListPullRequestCommitFiles(r.Context(), r.PathValue("key"), id, r.PathValue("sha"))
+	if err != nil {
+		return err
+	}
+	writeJSON(w, http.StatusOK, files)
+	return nil
+}
+
 // getPullRequestFileContent returns a file of the pull request's repository at ?ref, a commit of
 // the pull request, and ?path.
 func (s *server) getPullRequestFileContent(w http.ResponseWriter, r *http.Request) error {

@@ -165,6 +165,8 @@ func New(opts Options) http.Handler {
 	s.route("GET /api/projects/{key}/pull-requests/{id}", signedIn, s.getPullRequest)
 	s.route("GET /api/projects/{key}/pull-requests/{id}/files", signedIn, s.listPullRequestFiles)
 	s.route("GET /api/projects/{key}/pull-requests/{id}/file-content", signedIn, s.getPullRequestFileContent)
+	s.route("GET /api/projects/{key}/pull-requests/{id}/commits", signedIn, s.listPullRequestCommits)
+	s.route("GET /api/projects/{key}/pull-requests/{id}/commits/{sha}/files", signedIn, s.listPullRequestCommitFiles)
 	s.route("GET /api/projects/{key}/pull-requests/{id}/checks", signedIn, s.getPullRequestChecks)
 	s.route("GET /api/projects/{key}/pull-requests/{id}/checks/{check}", signedIn, s.getPullRequestCheck)
 	s.route("GET /api/projects/{key}/pull-requests/{id}/checks/{check}/log", signedIn, s.getPullRequestCheckLog)

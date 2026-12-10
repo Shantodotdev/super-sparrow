@@ -5,6 +5,7 @@ import { FileDiff } from "../components/pr-review/file-diff";
 import { FileFinder } from "../components/pr-review/file-finder";
 import { FileTree } from "../components/pr-review/file-tree";
 import { ChecksTab } from "../components/pr-review/checks-tab";
+import { CommitsTab } from "../components/pr-review/commits-tab";
 import { Conversation } from "../components/pr-review/conversation";
 import { usePresence } from "../hooks/use-presence";
 import { IssuePanel } from "../components/pr-review/issue-panel";
@@ -31,20 +32,38 @@ import type { Finding } from "../lib/types";
 import { issueFindingsQuery } from "../queries/issue-resources";
 import { meQuery } from "../queries/project";
 import {
+  pullRequestCommitsQuery,
   pullRequestFilesQuery,
   pullRequestReviewQuery,
   useSetFilesViewed,
 } from "../queries/pull-request-review";
 
-type ReviewSearch = { file?: string; view?: "conversation" | "checks"; check?: number };
+type ReviewSearch = {
+  file?: string;
+  view?: "conversation" | "commits" | "checks";
+  check?: number;
+  /** The commit whose diff the Commits tab shows, and the file of it that is selected. */
+  commit?: string;
+  commitFile?: string;
+};
+
+const views = new Set(["conversation", "commits", "checks"]);
 
 export const Route = createFileRoute("/$projectSlug/pulls_/$pullId")({
   staticData: { section: "pulls" },
   validateSearch: (search: Record<string, unknown>): ReviewSearch => ({
     ...(typeof search.file === "string" && search.file ? { file: search.file } : {}),
-    ...(search.view === "conversation" || search.view === "checks" ? { view: search.view } : {}),
+    ...(typeof search.view === "string" && views.has(search.view)
+      ? { view: search.view as ReviewSearch["view"] }
+      : {}),
     ...(Number.isInteger(Number(search.check)) && Number(search.check) > 0
       ? { check: Number(search.check) }
+      : {}),
+    ...(typeof search.commit === "string" && /^[0-9a-f]{40}$/.test(search.commit)
+      ? { commit: search.commit }
+      : {}),
+    ...(typeof search.commitFile === "string" && search.commitFile
+      ? { commitFile: search.commitFile }
       : {}),
   }),
   component: PullRequestReviewPage,
@@ -77,6 +96,10 @@ function PullRequestReviewPage() {
   const headSHA = review.data?.detail.head_sha ?? "";
   const files = useQuery({
     ...pullRequestFilesQuery(project.key, pullID, headSHA),
+    enabled: headSHA !== "",
+  });
+  const commits = useQuery({
+    ...pullRequestCommitsQuery(project.key, pullID, headSHA),
     enabled: headSHA !== "",
   });
   const pull = review.data?.pull_request;
@@ -160,6 +183,7 @@ function PullRequestReviewPage() {
   const selectedIndex = selected ? navigable.findIndex((file) => file.path === selected.path) : -1;
   const conversation = search.view === "conversation";
   const checksView = search.view === "checks";
+  const commitsView = search.view === "commits";
   const filesView = !search.view;
   const canMarkViewed = me.data?.kind === "human";
 
@@ -266,6 +290,18 @@ function PullRequestReviewPage() {
           <button
             type="button"
             role="tab"
+            aria-selected={commitsView}
+            className={tabClass}
+            onClick={() => void navigate({ search: { file: search.file, view: "commits" } })}
+          >
+            Commits
+            {commits.data && (
+              <span className={countClass}>{formatCount(commits.data.commits.length)}</span>
+            )}
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={checksView}
             className={tabClass}
             onClick={() => void navigate({ search: { file: search.file, view: "checks" } })}
@@ -298,6 +334,24 @@ function PullRequestReviewPage() {
           writes={writes}
           access={access}
           onOpenFile={(path) => void navigate({ search: { file: path } })}
+        />
+      ) : commitsView ? (
+        <CommitsTab
+          review={data}
+          projectKey={project.key}
+          pullID={pullID}
+          selectedSHA={search.commit}
+          selectedPath={search.commitFile}
+          onSelect={(commit) =>
+            void navigate({ search: { file: search.file, view: "commits", commit } })
+          }
+          onSelectPath={(commitFile) =>
+            void navigate({
+              search: { file: search.file, view: "commits", commit: search.commit, commitFile },
+              replace: true,
+            })
+          }
+          writes={writes}
         />
       ) : checksView ? (
         <ChecksTab
