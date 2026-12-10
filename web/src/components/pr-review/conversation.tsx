@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import {
   conversationTimeline,
   isOwnComment,
@@ -6,9 +6,11 @@ import {
   type ReviewThread,
 } from "../../lib/pull-request-review";
 import { formatRelative } from "../../lib/format";
+import { setDescriptionWidth, useReviewStore, type ReviewStore } from "../../lib/pr-review-store";
 import { MarkdownView } from "../markdown-view";
 import { CommentBox } from "./comment-box";
 import { authorName, GitHubAvatar } from "./github-author";
+import { ResizeHandle } from "./resize-handle";
 import { MaterialIcon } from "./material-icon";
 import { CommentItem, Thread, type ThreadCard } from "./thread";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
@@ -25,11 +27,13 @@ const reviewStateLabels: Record<string, string> = {
  * with a comment box.
  */
 export function Conversation({
+  store,
   review,
   writes,
   access,
   onOpenFile,
 }: {
+  store: ReviewStore;
   review: PullRequestReview;
   writes: GitHubWrites;
   access: WriteAccess;
@@ -37,14 +41,39 @@ export function Conversation({
 }) {
   const { detail } = review;
   const [text, setText] = useState("");
+  const descriptionWidth = useReviewStore(store, (state) => state.descriptionWidth);
+  const descriptionRef = useRef<HTMLDivElement>(null);
   const login = access.ready ? access.login : null;
   const timeline = conversationTimeline(detail);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain min-[1100px]:overflow-hidden">
-      <div className="grid min-[1100px]:h-full min-[1100px]:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-        <div className="min-w-0 px-6 py-6 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain min-[1100px]:border-r min-[1100px]:border-[#1d2128]">
-          <DescriptionCard review={review} />
+      <div
+        style={
+          descriptionWidth
+            ? ({ "--description-width": `${descriptionWidth}px` } as CSSProperties)
+            : undefined
+        }
+        className="grid min-[1100px]:h-full min-[1100px]:grid-cols-[minmax(0,min(var(--description-width,55%),calc(100%-380px)))_minmax(0,1fr)]"
+      >
+        <div
+          ref={descriptionRef}
+          className="relative min-w-0 min-[1100px]:min-h-0 min-[1100px]:border-r min-[1100px]:border-[#1d2128]"
+        >
+          <div className="h-full px-6 py-6 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain">
+            <DescriptionCard review={review} />
+          </div>
+          <ResizeHandle
+            pane={descriptionRef}
+            width={descriptionWidth}
+            min={360}
+            max={1400}
+            rest={380}
+            label="Resize the description"
+            title="Drag to resize. Double-click to reset."
+            className="max-[1099px]:hidden"
+            onResize={(width, persist) => setDescriptionWidth(store, width, persist)}
+          />
         </div>
         <div className="min-w-0 px-6 py-6 min-[1100px]:overflow-y-auto min-[1100px]:overscroll-contain">
           <div className="mb-5">

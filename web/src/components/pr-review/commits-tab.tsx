@@ -1,10 +1,16 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ChevronLeft, ChevronRight, GitCommitHorizontal } from "lucide-react";
 import { formatCount, formatDate, formatRelative } from "../../lib/format";
 import type { PullRequestFile } from "../../lib/pr-diff";
 import { sortFilesLikeTree } from "../../lib/pr-file-utils";
-import { createReviewStore, setDiffMode, toggleWrapLines } from "../../lib/pr-review-store";
+import {
+  createReviewStore,
+  setDiffMode,
+  setTreeWidth,
+  toggleWrapLines,
+  useReviewStore,
+} from "../../lib/pr-review-store";
 import type { PullRequestCommit, PullRequestReview } from "../../lib/pull-request-review";
 import { useMediaQuery } from "../../lib/use-media-query";
 import {
@@ -18,6 +24,7 @@ import { FileFinder } from "./file-finder";
 import { FileTree } from "./file-tree";
 import { GitHubAvatar } from "./github-author";
 import { MaterialIcon } from "./material-icon";
+import { ResizeHandle } from "./resize-handle";
 import { ReviewToolbar } from "./review-header";
 import type { GitHubWrites, WriteAccess } from "./use-github-writes";
 
@@ -232,6 +239,8 @@ function CommitDiff({
   const [treeChoice, setTreeChoice] = useState<boolean | null>(null);
   const [finderOpen, setFinderOpen] = useState(false);
   const treeOpen = treeChoice ?? fitsTree;
+  const treeWidth = useReviewStore(store, (state) => state.treeWidth);
+  const treeRef = useRef<HTMLElement>(null);
 
   const sorted = useMemo(() => sortFilesLikeTree(files.data?.files ?? []), [files.data]);
   const selected = sorted.find((file) => file.path === selectedPath) ?? sorted[0];
@@ -335,9 +344,23 @@ function CommitDiff({
 
       <div className="relative flex min-h-0 flex-1">
         <aside
+          ref={treeRef}
           hidden={!treeOpen}
-          className="flex w-[300px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1100px]:w-[250px]"
+          style={treeWidth ? { width: treeWidth } : undefined}
+          className="relative flex w-[300px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1100px]:w-[250px]"
         >
+          {treeOpen && (
+            <ResizeHandle
+              pane={treeRef}
+              width={treeWidth}
+              min={220}
+              max={720}
+              rest={420}
+              label="Resize the file tree"
+              title="Drag to resize. Double-click to reset."
+              onResize={(width, persist) => setTreeWidth(store, width, persist)}
+            />
+          )}
           {files.isPending && <FileTreeSkeleton />}
           {files.error && (
             <p role="alert" className="m-3 text-[14px] text-[#f2a9ae]">

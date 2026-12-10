@@ -10,7 +10,7 @@ import { Conversation } from "../components/pr-review/conversation";
 import { usePresence } from "../hooks/use-presence";
 import { IssuePanel } from "../components/pr-review/issue-panel";
 import { MaterialIcon } from "../components/pr-review/material-icon";
-import { TreeResizeHandle } from "../components/pr-review/tree-resize-handle";
+import { ResizeHandle } from "../components/pr-review/resize-handle";
 import { ViewedMark } from "../components/pr-review/viewed-mark";
 import { ReviewHeader, ReviewToolbar } from "../components/pr-review/review-header";
 import { useGitHubWrites, useWriteAccess } from "../components/pr-review/use-github-writes";
@@ -23,6 +23,7 @@ import { fileViewedStatus, sortFilesLikeTree } from "../lib/pr-file-utils";
 import {
   createReviewStore,
   setDiffMode,
+  setTreeWidth,
   toggleWrapLines,
   useReviewStore,
 } from "../lib/pr-review-store";
@@ -330,6 +331,7 @@ function PullRequestReviewPage() {
 
       {conversation ? (
         <Conversation
+          store={store}
           review={data}
           writes={writes}
           access={access}
@@ -374,7 +376,18 @@ function PullRequestReviewPage() {
             }
             className="relative flex w-[320px] shrink-0 flex-col border-r border-[#1d2128] bg-[#0d0f12] max-[1600px]:w-[285px] max-[1100px]:w-[250px]"
           >
-            {treeOpen && <TreeResizeHandle tree={treeRef} store={store} />}
+            {treeOpen && (
+              <ResizeHandle
+                pane={treeRef}
+                width={treeWidth}
+                min={220}
+                max={720}
+                rest={420}
+                label="Resize the file tree"
+                title="Drag to resize. Double-click to fit the file names."
+                onResize={(width, persist) => setTreeWidth(store, width, persist)}
+              />
+            )}
             {files.isPending && <FileTreeSkeleton />}
             {files.error && (
               <p role="alert" className="m-3 text-[14px] text-[#f2a9ae]">

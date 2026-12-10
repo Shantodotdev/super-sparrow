@@ -33,6 +33,7 @@ export type ReviewState = {
   fullFile: boolean;
   /** The file tree's width in pixels, or null for the width that fits the file names. */
   treeWidth: number | null;
+  descriptionWidth: number | null;
 };
 
 export type ReviewStore = {
@@ -46,6 +47,7 @@ const DIFF_MODE_KEY = "sparrow.pr.diffMode";
 const WRAP_LINES_KEY = "sparrow.pr.wrapLines";
 const FULL_FILE_KEY = "sparrow.pr.fullFile";
 const TREE_WIDTH_KEY = "sparrow.pr.treeWidth";
+const DESCRIPTION_WIDTH_KEY = "sparrow.pr.descriptionWidth";
 const HIDE_WHITESPACE_KEY = "sparrow.pr.hideWhitespace";
 const HIDE_VIEWED_KEY = "sparrow.pr.hideViewed";
 
@@ -110,8 +112,8 @@ function readDrafts(pullId: string): Record<string, string> {
   }
 }
 
-function readTreeWidth(): number | null {
-  const width = Number(readItem("localStorage", TREE_WIDTH_KEY));
+function readWidth(key: string): number | null {
+  const width = Number(readItem("localStorage", key));
   return Number.isFinite(width) && width > 0 ? width : null;
 }
 
@@ -129,7 +131,8 @@ export function createReviewStore(pullId: string): ReviewStore {
     drafts: readDrafts(pullId),
     expandedGaps: {},
     fullFile: readItem("localStorage", FULL_FILE_KEY) === "true",
-    treeWidth: readTreeWidth(),
+    treeWidth: readWidth(TREE_WIDTH_KEY),
+    descriptionWidth: readWidth(DESCRIPTION_WIDTH_KEY),
   };
 
   return {
@@ -198,6 +201,22 @@ export function setTreeWidth(store: ReviewStore, treeWidth: number | null, persi
   if (persist)
     writeItem("localStorage", TREE_WIDTH_KEY, treeWidth === null ? null : String(treeWidth));
   store.setState((state) => (state.treeWidth === treeWidth ? state : { ...state, treeWidth }));
+}
+
+export function setDescriptionWidth(
+  store: ReviewStore,
+  descriptionWidth: number | null,
+  persist = true,
+): void {
+  if (persist)
+    writeItem(
+      "localStorage",
+      DESCRIPTION_WIDTH_KEY,
+      descriptionWidth === null ? null : String(descriptionWidth),
+    );
+  store.setState((state) =>
+    state.descriptionWidth === descriptionWidth ? state : { ...state, descriptionWidth },
+  );
 }
 
 export function toggleHideViewed(store: ReviewStore): void {
