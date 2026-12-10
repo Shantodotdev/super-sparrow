@@ -55,7 +55,7 @@ export type PullRequestReviewSummary = {
   html_url: string;
 };
 
-export type MergeMethod = "merge" | "squash" | "rebase";
+export type MergeMethod = "merge" | "rebase";
 
 export type GitHubAuthor = { login: string; name: string; avatar_url: string };
 
@@ -248,7 +248,6 @@ export function mergeBlocker(detail: PullRequestDetail): string | null {
 
 export const mergeMethodLabels: Record<MergeMethod, string> = {
   merge: "Create a merge commit",
-  squash: "Squash and merge",
   rebase: "Rebase and merge",
 };
 

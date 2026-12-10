@@ -24,7 +24,7 @@ Super Sparrow already has the hard pieces:
    - Replies to a thread, and resolving or unresolving it.
    - General PR comments in the conversation.
    - Editing and deleting one's own comments.
-   - Merging (merge, squash, or rebase, offering only the methods the repository allows), closing, and reopening.
+   - Merging (merge or rebase, never squash, offering only the methods the repository allows), closing, and reopening.
 4. **Unified and split diffs**, switched from the toolbar or a shortcut and remembered in `localStorage`.
 5. **Viewed files tracked by blob SHA** per person in SQLite. Files untouched by a new push stay viewed; changed files show **Changed since viewed**, with a diff of just what changed since then.
 6. **Live updates without reloading.** Webhooks evict the server's cache, write an event, and push it over SSE. The open PR updates (commits, checks, comments, threads, merge state) without losing a comment being typed or the scroll position.
@@ -103,7 +103,7 @@ A bounded in-memory cache owned by `github.Service`, safe for concurrent use, wi
 
 - `GetPullRequestDetail(ctx, projectKey, pullID, personID)` loads the stored PR and repository, then in parallel reads the cached or live GitHub detail (one GraphQL query) and the person's viewed files.
   - Review threads and their comments are paginated (`first: 100` with cursors); large AI PRs can exceed 100 threads.
-  - The merge state comes from GraphQL `mergeable` and `mergeStateStatus`, with the blocking reasons (failing required checks, missing required reviews, conflicts), and the repository's `mergeCommitAllowed`, `squashMergeAllowed`, and `rebaseMergeAllowed`.
+  - The merge state comes from GraphQL `mergeable` and `mergeStateStatus`, with the blocking reasons (failing required checks, missing required reviews, conflicts), and the repository's `mergeCommitAllowed` and `rebaseMergeAllowed`.
   - The merge base comes from `GET /repos/{owner}/{repo}/compare/{base_sha}...{head_sha}` (`merge_base_commit.sha`). GitHub's PR diff is against the merge base, not the base branch tip, so the old side of the diff must be read at the merge base or expanded lines will not line up.
 - `ListPullRequestFiles(ctx, projectKey, pullID)` reads `GET /repos/{owner}/{repo}/pulls/{number}/files?per_page=100`, page by page, up to GitHub's limit of **3,000 files**. When `changed_files` is larger than the files returned, the response says `truncated: true`. GitHub leaves out `patch` for very large diffs; such files are returned with `patch_missing: true`, and the frontend rebuilds their diff from the old and new contents.
 - `GetPullRequestFileContent(ctx, projectKey, pullID, ref, path)` accepts as `ref` only the PR's merge base, its head, or a head SHA recorded in the person's viewed files, never an arbitrary ref. `path` must be relative with no `..`.
@@ -148,7 +148,7 @@ The CSP needs no change: without a `worker-src` directive, workers fall back to 
   - `repo` matches `^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$`.
   - `pr_number` and `comment_id` are positive integers.
   - `commit_id` and `sha` are 40-character hex.
-  - `side` and `start_side` are `LEFT` or `RIGHT`; `merge_method` is `merge`, `squash`, or `rebase`.
+  - `side` and `start_side` are `LEFT` or `RIGHT`; `merge_method` is `merge` or `rebase`.
   - `thread_id` matches `^[A-Za-z0-9_=-]{1,128}$`.
   - `body` is non-empty and at most 65,536 characters.
 - Run `gh` in `spawn_blocking` with a timeout.
@@ -157,7 +157,7 @@ The CSP needs no change: without a `worker-src` directive, workers fall back to 
 ### Safety
 
 - **Right account:** before any write, the frontend checks that `gh`'s login matches the person's linked GitHub login (`github_accounts`), and blocks writes with a clear message when it does not.
-- **Native confirmation:** merge and close open a native Tauri dialog naming the repository, PR number, and merge method. Script in the page cannot click a native dialog, so injected script cannot merge or close PRs.
+- **Native confirmation:** close opens a native Tauri dialog naming the repository and PR number, which script in the page cannot click. Merge is confirmed in the page's own dialog.
 - **Merge guard:** merges send the head SHA the person saw (`sha`), so GitHub refuses the merge if new commits arrived in the meantime.
 
 ### Commands
@@ -169,7 +169,7 @@ The CSP needs no change: without a `worker-src` directive, workers fall back to 
 5. `gh_comment_edit({ repo, comment_id, kind, body })` → `PATCH repos/{repo}/pulls/comments/{id}` or `issues/comments/{id}`.
 6. `gh_comment_delete({ repo, comment_id, kind })` → `DELETE` on the same paths.
 7. `gh_thread_resolve({ thread_id, resolved })` → GraphQL `resolveReviewThread` or `unresolveReviewThread`, with the ID passed as a variable (`-f threadId=`).
-8. `gh_pr_merge({ repo, pr_number, sha, merge_method })` → native confirmation, then `PUT repos/{repo}/pulls/{pr_number}/merge`.
+8. `gh_pr_merge({ repo, pr_number, sha, merge_method })` → `PUT repos/{repo}/pulls/{pr_number}/merge`.
 9. `gh_pr_set_state({ repo, pr_number, state })` → native confirmation for `closed`, then `PATCH repos/{repo}/pulls/{pr_number}` with `open` or `closed`.
 
 ### Frontend wrapper (`web/src/lib/gh-cli.ts`)
@@ -276,7 +276,7 @@ Shortcuts are defined in `server/internal/keyboard/definitions.json` in a "Pull 
 - **Untrusted input:** PR descriptions, comments, filenames, and diff text are untrusted. Markdown goes through `MarkdownView` (DOMPurify), diff text is rendered as React text nodes, and links go through `webUrl()`.
 - **CSP unchanged:** no `'unsafe-inline'`, no new directives.
 - **No shell injection:** `gh_cli.rs` validates every identifier and sends bodies on stdin.
-- **Destructive actions confirmed natively:** merge and close need a native dialog.
+- **Destructive actions confirmed natively:** close needs a native dialog, and merge a dialog in the page.
 - **No new configuration:** the GitHub App configuration is reused; the App only gains the review thread event subscription.
 
 ## 10. Implementation Order
@@ -307,4 +307,4 @@ Two releases: first a read-only reviewer that is useful on its own, then comment
    - Open a PR with 50+ files and check smooth scrolling in both layouts, and a file whose patch GitHub left out.
    - Mark files viewed, push a commit touching one file, and check that only it turns "Changed since viewed" with no reload, and that "changes since I viewed it" shows just the new change.
    - Post a line comment, a file comment, and a reply; edit and delete one; resolve a thread. Check that GitHub shows them under your account and that a second open app updates live.
-   - Merge a PR with each allowed method through the native confirmation, and check that a merge is refused after a new push.
+   - Merge a PR with each allowed method through the page's dialog, and check that a merge is refused after a new push.

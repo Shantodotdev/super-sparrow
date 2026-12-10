@@ -1,8 +1,8 @@
 //! The write bridge to GitHub for the pull request reviewer. The desktop app runs the person's own
 //! `gh` CLI, so writes go out under their GitHub account without Super Sparrow holding a token.
 //! Every command validates its input, builds an argument list for `gh api`, and sends all
-//! user-written text as JSON on stdin; no shell is ever involved. Merging and closing a pull
-//! request first ask the person in a native dialog the page cannot click.
+//! user-written text as JSON on stdin; no shell is ever involved. Closing a pull request first
+//! asks the person in a native dialog the page cannot click; merging is confirmed in the page.
 
 use std::io::{Read, Write};
 use std::process::{Child, Command, ExitStatus, Stdio};
@@ -184,19 +184,15 @@ pub async fn gh_thread_resolve(thread_id: String, resolved: bool) -> Result<Valu
     execute(call).await
 }
 
-/// Merges the pull request after the person confirms in a native dialog. GitHub refuses the merge
-/// when the head is no longer `sha`.
+/// Merges the pull request. GitHub refuses the merge when the head is no longer `sha`.
 #[tauri::command]
 pub async fn gh_pr_merge(
-    app: AppHandle,
     repo: String,
     pr_number: u64,
     sha: String,
     merge_method: String,
 ) -> Result<Value, String> {
     let call = merge_call(&repo, pr_number, &sha, &merge_method)?;
-    let question = format!("Merge {repo}#{pr_number} with {merge_method}?");
-    confirm(app, "Merge pull request", question).await?;
     execute(call).await
 }
 
@@ -554,9 +550,9 @@ fn merge_call(repo: &str, pr_number: u64, sha: &str, merge_method: &str) -> Resu
     validate_repo(repo)?;
     validate_number("pr_number", pr_number)?;
     validate_hash("sha", sha)?;
-    if !matches!(merge_method, "merge" | "squash" | "rebase") {
+    if !matches!(merge_method, "merge" | "rebase") {
         return Err(format!(
-            "merge_method must be merge, squash, or rebase, not {}",
+            "merge_method must be merge or rebase, not {}",
             shorten(merge_method)
         ));
     }
@@ -874,13 +870,14 @@ mod tests {
 
     #[test]
     fn merge_and_state_validate_their_enums() {
-        let merge = merge_call("o/r", 7, HASH, "squash").unwrap();
+        let merge = merge_call("o/r", 7, HASH, "rebase").unwrap();
         assert_eq!(merge.args[2], "PUT");
         assert_eq!(merge.args[3], "repos/o/r/pulls/7/merge");
         assert_eq!(
             input_json(&merge),
-            json!({ "sha": HASH, "merge_method": "squash" })
+            json!({ "sha": HASH, "merge_method": "rebase" })
         );
+        assert!(merge_call("o/r", 7, HASH, "squash").is_err());
         assert!(merge_call("o/r", 7, HASH, "fast-forward").is_err());
         assert!(merge_call("o/r", 7, "abc", "merge").is_err());
 

@@ -620,7 +620,6 @@ type graphQLPull struct {
 
 type graphQLRepository struct {
 	MergeCommitAllowed bool         `json:"mergeCommitAllowed"`
-	SquashMergeAllowed bool         `json:"squashMergeAllowed"`
 	RebaseMergeAllowed bool         `json:"rebaseMergeAllowed"`
 	PullRequest        *graphQLPull `json:"pullRequest"`
 }
@@ -646,7 +645,7 @@ const (
 
 	detailQuery = `query($owner: String!, $name: String!, $number: Int!) {
 		repository(owner: $owner, name: $name) {
-			mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed
+			mergeCommitAllowed rebaseMergeAllowed
 			pullRequest(number: $number) {
 				` + authorFields + ` body baseRefOid headRefOid mergeable mergeStateStatus
 				reviewThreads(first: 100) { pageInfo { hasNextPage endCursor } nodes { ` + threadFields + ` } }
@@ -936,14 +935,12 @@ func mergeStateName(value string) string {
 	}
 }
 
-// mergeMethods lists the ways the repository allows a pull request to be merged.
+// mergeMethods lists the ways a pull request can be merged: those the repository allows, except
+// squashing, which the team does not use.
 func mergeMethods(repository *graphQLRepository) []string {
 	methods := []string{}
 	if repository.MergeCommitAllowed {
 		methods = append(methods, "merge")
-	}
-	if repository.SquashMergeAllowed {
-		methods = append(methods, "squash")
 	}
 	if repository.RebaseMergeAllowed {
 		methods = append(methods, "rebase")

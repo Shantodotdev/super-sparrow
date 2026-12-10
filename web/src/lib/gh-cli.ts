@@ -24,7 +24,7 @@ export type DiffSide = "LEFT" | "RIGHT";
 export type CommentKind = "review" | "issue";
 
 /** The way a pull request is merged. */
-export type MergeMethod = "merge" | "squash" | "rebase";
+export type MergeMethod = "merge" | "rebase";
 
 /** The comment's place in the diff: a line or range, or a whole file. */
 export type LineCommentTarget =
@@ -139,10 +139,7 @@ export async function setThreadResolved(input: {
   await call<unknown>("gh_thread_resolve", input);
 }
 
-/**
- * Merges the pull request after the person confirms in a native dialog. `sha` is the head the
- * person saw; GitHub refuses the merge if the head has moved.
- */
+/** Merges the pull request. `sha` is the head the person saw; GitHub refuses a moved head. */
 export async function mergePullRequest(input: {
   repo: string;
   prNumber: number;

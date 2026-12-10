@@ -61,7 +61,7 @@ describe("gh-cli", () => {
       repo: "o/r",
       prNumber: 1,
       sha: "a".repeat(40),
-      mergeMethod: "squash",
+      mergeMethod: "merge",
     }).catch((error: unknown) => error);
 
     expect(isCancelled(failure)).toBe(true);

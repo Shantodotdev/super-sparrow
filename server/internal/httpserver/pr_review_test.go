@@ -186,7 +186,7 @@ func TestPullRequestReviewEndpointsReadFromGitHub(t *testing.T) {
 		t.Fatalf("pull request %v, viewed %v", view.PullRequest, view.ViewedFiles)
 	}
 	if detail.Body != "Adds meta comments." || detail.HeadSHA != reviewHead || detail.BaseSHA != reviewBase || detail.MergeBaseSHA != reviewMergeBase ||
-		detail.Mergeable != "mergeable" || detail.MergeState != "clean" || strings.Join(detail.MergeMethods, ",") != "merge,squash" {
+		detail.Mergeable != "mergeable" || detail.MergeState != "clean" || strings.Join(detail.MergeMethods, ",") != "merge" {
 		t.Fatalf("detail = %+v", detail)
 	}
 	if len(detail.Threads) != 1 || detail.Threads[0].ID != "PRRT_1" || detail.Threads[0].Side != "RIGHT" || detail.Threads[0].SubjectType != "line" || detail.Threads[0].StartLine != nil ||

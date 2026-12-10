@@ -40,6 +40,7 @@ import {
 } from "../../lib/pr-review-store";
 import { formatBinding, shortcutDefinitions, type ShortcutID } from "../../lib/shortcuts";
 import { usePresence } from "../../hooks/use-presence";
+import { Modal } from "../modal";
 import { FloatingMenu } from "../floating-menu";
 import { useKeyboardShortcuts } from "../keyboard-shortcuts-provider";
 import { ShortcutHelp } from "../shortcuts";
@@ -541,8 +542,8 @@ function MergeNote({ review }: { review: PullRequestReview }) {
 }
 
 /**
- * Merges with one of the methods the repository allows. GitHub refuses the merge if new
- * commits arrived since the page loaded, and the desktop app asks for confirmation first.
+ * Merges with one of the methods the repository allows, after the person confirms in a dialog.
+ * GitHub refuses the merge if new commits arrived since the page loaded.
  */
 function MergeButton({
   review,
@@ -556,62 +557,69 @@ function MergeButton({
   const { detail } = review;
   const [open, setOpen] = useState(false);
   const [method, setMethod] = useState<MergeMethod | null>(null);
-  const anchor = useRef<HTMLButtonElement>(null);
-  const content = useRef<HTMLDivElement>(null);
-  useDismissMenu(open, anchor, content, () => setOpen(false));
   const blocker = mergeBlocker(detail);
   const chosen = method && detail.merge_methods.includes(method) ? method : detail.merge_methods[0];
+  const close = () => {
+    if (!writes.merge.isPending) setOpen(false);
+  };
 
   return (
     <>
       <button
-        ref={anchor}
         type="button"
         className={primaryButtonClass}
-        aria-expanded={open}
         disabled={!access.ready || detail.merge_methods.length === 0}
         title={access.ready ? (blocker ?? undefined) : access.reason}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(true)}
       >
         <GitMerge aria-hidden="true" className="size-4" /> Merge
       </button>
-      {open && chosen && (
-        <FloatingMenu
-          anchor={anchor}
-          minWidth={280}
-          onDismiss={() => setOpen(false)}
-          className="rounded-xl border border-[#303641] bg-[#12151a] p-2 shadow-[0_12px_40px_#000a]"
-        >
-          <div ref={content}>
-            <p className="m-0 px-2.5 pt-1 pb-1.5 text-[13px] font-semibold text-[#b6c2d3]">
-              Merge method
-            </p>
-            <div role="radiogroup" aria-label="Merge method">
-              {detail.merge_methods.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  role="radio"
-                  aria-checked={item === chosen}
-                  className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-[14px] text-[#d7dfeb] hover:bg-[#1b2027] aria-checked:bg-[#1c2438] aria-checked:text-white"
-                  onClick={() => setMethod(item)}
-                >
-                  <span
-                    aria-hidden="true"
-                    className={`size-4 shrink-0 rounded-full ${
-                      item === chosen
-                        ? "border-[5px] border-[#5379ff] bg-white"
-                        : "border border-[#4a5260]"
-                    }`}
-                  />
-                  {mergeMethodLabels[item]}
-                </button>
-              ))}
-            </div>
-            {blocker && <p className="m-0 mt-2 text-[13.5px] text-[#f2c464]">{blocker}</p>}
+      <Modal
+        open={open}
+        onClose={close}
+        className="w-[min(100%,460px)] rounded-[10px] border border-[#303641] bg-[#12151a] p-[24px] shadow-[0_20px_70px_#000a]"
+        label="Merge pull request"
+      >
+        <h2 className="m-0 mb-3">Merge pull request?</h2>
+        {detail.merge_methods.length > 1 && (
+          <div role="radiogroup" aria-label="Merge method" className="mb-1">
+            {detail.merge_methods.map((item) => (
+              <button
+                key={item}
+                type="button"
+                role="radio"
+                aria-checked={item === chosen}
+                className="flex w-full items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-2 text-left text-[14px] text-[#d7dfeb] hover:bg-[#1b2027] aria-checked:bg-[#1c2438] aria-checked:text-white"
+                onClick={() => setMethod(item)}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`size-4 shrink-0 rounded-full ${
+                    item === chosen
+                      ? "border-[5px] border-[#5379ff] bg-white"
+                      : "border border-[#4a5260]"
+                  }`}
+                />
+                {mergeMethodLabels[item]}
+              </button>
+            ))}
+          </div>
+        )}
+        {blocker && <p className="m-0 mt-2 text-[13.5px] text-[#f2c464]">{blocker}</p>}
+        <div className="mt-[22px] flex justify-end gap-[8px]">
+          <button
+            autoFocus
+            type="button"
+            className="rounded-full border border-[#303641] bg-[#14171c] px-[15px] py-[10px] font-[550] hover:bg-[#20242b] disabled:opacity-50"
+            disabled={writes.merge.isPending}
+            onClick={close}
+          >
+            Cancel
+          </button>
+          {chosen && (
             <button
               type="button"
-              className={`${primaryButtonClass} mt-2 w-full justify-center`}
+              className={primaryButtonClass}
               disabled={writes.merge.isPending || blocker !== null}
               onClick={() =>
                 writes.merge.mutate(
@@ -624,9 +632,9 @@ function MergeButton({
                 {mergeMethodLabels[chosen]}
               </ButtonContent>
             </button>
-          </div>
-        </FloatingMenu>
-      )}
+          )}
+        </div>
+      </Modal>
     </>
   );
 }
