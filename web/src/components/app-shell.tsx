@@ -16,6 +16,7 @@ import { QuickCapture } from "./quick-capture";
 import { matchesChord } from "../lib/shortcuts";
 import { desktopInvoke, isDesktop } from "../lib/desktop";
 import { KeyboardShortcutsProvider, useKeyboardShortcuts } from "./keyboard-shortcuts-provider";
+import { PersonalProvider } from "../lib/personal-store";
 
 /**
  * The frame around every signed-in page: the sidebar, the page itself, and the command palette.
@@ -163,22 +164,24 @@ function Shell() {
   if (projects.data?.length === 0) return <ProjectOnboarding />;
 
   return (
-    <AppFrame>
-      {projects.error && (
-        <div role="alert" className="px-8 py-4 text-[#f38b8b]">
-          <p>{projects.error.message}</p>
-          <button onClick={() => void projects.refetch()}>Try again</button>
-        </div>
-      )}
-      {!projects.data && !projects.error && <IssueListSkeleton />}
-      {!!projects.data?.length && <Outlet />}
-      {!!projects.data?.length && (
-        <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
-      )}
-      <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
-      {!desktop && captureMounted && !!projects.data?.length && (
-        <QuickCapture open={captureOpen} onClose={() => setCaptureOpen(false)} />
-      )}
-    </AppFrame>
+    <PersonalProvider actorId={identity.data.id}>
+      <AppFrame>
+        {projects.error && (
+          <div role="alert" className="px-8 py-4 text-[#f38b8b]">
+            <p>{projects.error.message}</p>
+            <button onClick={() => void projects.refetch()}>Try again</button>
+          </div>
+        )}
+        {!projects.data && !projects.error && <IssueListSkeleton />}
+        {!!projects.data?.length && <Outlet />}
+        {!!projects.data?.length && (
+          <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+        )}
+        <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+        {!desktop && captureMounted && !!projects.data?.length && (
+          <QuickCapture open={captureOpen} onClose={() => setCaptureOpen(false)} />
+        )}
+      </AppFrame>
+    </PersonalProvider>
   );
 }
