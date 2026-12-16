@@ -30,7 +30,6 @@ const viewItems: Array<{ id: PersonalView; label: string; icon: IconName; accent
   { id: "today", label: "Today", icon: "sun", accent: "text-[#f2c464]" },
   { id: "tomorrow", label: "Tomorrow", icon: "sunrise", accent: "text-[#f2a65a]" },
   { id: "upcoming", label: "Upcoming", icon: "calendar-days", accent: "text-[#4fc3f7]" },
-  { id: "inbox", label: "Inbox", icon: "inbox", accent: "text-[#8ba7ff]" },
   { id: "important", label: "Important", icon: "star", accent: "text-[#f5d06f]" },
   { id: "all", label: "All tasks", icon: "list", accent: "text-[#9ba9be]" },
 ];

@@ -1,4 +1,4 @@
-export type PersonalView = "inbox" | "today" | "tomorrow" | "upcoming" | "important" | "all";
+export type PersonalView = "today" | "tomorrow" | "upcoming" | "important" | "all";
 
 export type PersonalPriority = "" | "urgent" | "high" | "medium" | "low";
 

@@ -49,7 +49,7 @@ export function PersonalCapture({
 
   const listOptions = useMemo(
     () => [
-      { value: "inbox", label: "Inbox", icon: "inbox" as const, iconClassName: "text-[#8ba7ff]" },
+      { value: "inbox", label: "No list", icon: "list" as const, iconClassName: "text-[#8290a5]" },
       ...lists.map((list) => ({
         value: list.id,
         label: list.name,

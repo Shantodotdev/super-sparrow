@@ -55,7 +55,7 @@ function PersonalTaskContextMenu({ target, onClose }: { target: MenuTarget; onCl
     { label: "Tomorrow", icon: "sunrise" as const, value: toDateKey(addDays(today, 1)) },
     { label: "Next week", icon: "calendar-days" as const, value: toDateKey(addDays(today, 7)) },
   ];
-  const lists = [{ id: "inbox", name: "Inbox", color: "#8ba7ff" }, ...store.lists];
+  const lists = [{ id: "inbox", name: "No list", color: "#8290a5" }, ...store.lists];
   const status = task.completed ? "done" : "todo";
 
   return (

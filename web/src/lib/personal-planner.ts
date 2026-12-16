@@ -53,8 +53,6 @@ export function matchesPersonalView(
   const tomorrowKey = toDateKey(addDays(now, 1));
 
   switch (view) {
-    case "inbox":
-      return task.listId === "inbox" && !task.scheduledDate && !task.dueDate;
     case "today":
       return (
         task.scheduledDate === todayKey ||
@@ -81,7 +79,6 @@ export function countPersonalViews(
 ): Record<PersonalView, number> {
   const open = tasks.filter((task) => !task.completed);
   return {
-    inbox: open.filter((task) => matchesPersonalView(task, "inbox", now)).length,
     today: open.filter((task) => matchesPersonalView(task, "today", now)).length,
     tomorrow: open.filter((task) => matchesPersonalView(task, "tomorrow", now)).length,
     upcoming: open.filter((task) => matchesPersonalView(task, "upcoming", now)).length,

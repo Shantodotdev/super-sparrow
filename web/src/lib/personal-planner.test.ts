@@ -110,7 +110,6 @@ describe("personal planner", () => {
     ];
 
     const counts = countPersonalViews(tasks, today);
-    expect(counts.inbox).toBe(1);
     expect(counts.today).toBe(2);
     expect(counts.tomorrow).toBe(1);
     expect(counts.important).toBe(1);
