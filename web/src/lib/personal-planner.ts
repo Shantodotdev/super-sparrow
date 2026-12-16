@@ -131,6 +131,39 @@ export function findFreeFocusSlots(
   return free;
 }
 
+export type BlockPlacement = { lane: number; lanes: number };
+
+/** Places overlapping calendar blocks side by side; blocks that overlap in a chain share a width. */
+export function layoutTimedBlocks(
+  blocks: Array<TimeInterval & { id: string }>,
+): Map<string, BlockPlacement> {
+  const placements = new Map<string, BlockPlacement>();
+  const sorted = [...blocks].sort((a, b) => a.start - b.start || b.end - a.end);
+
+  let cluster: string[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = 0;
+  const closeCluster = () => {
+    for (const id of cluster) placements.get(id)!.lanes = laneEnds.length;
+    cluster = [];
+    laneEnds = [];
+  };
+
+  for (const block of sorted) {
+    if (block.start >= clusterEnd) closeCluster();
+
+    const free = laneEnds.findIndex((end) => end <= block.start);
+    const lane = free === -1 ? laneEnds.length : free;
+    laneEnds[lane] = block.end;
+    clusterEnd = Math.max(clusterEnd, block.end);
+    cluster.push(block.id);
+    placements.set(block.id, { lane, lanes: 1 });
+  }
+  closeCluster();
+
+  return placements;
+}
+
 /**
  * Generates an agent-assisted daily schedule proposal without mutating any task or shared issue.
  * Considers overdue tasks, due-today deadlines, important tasks, calendar commitments, and focus strategy.

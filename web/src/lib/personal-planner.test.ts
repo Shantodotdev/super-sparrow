@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { buildDailyPlanProposal, countPersonalViews, findFreeFocusSlots } from "./personal-planner";
+import {
+  buildDailyPlanProposal,
+  countPersonalViews,
+  findFreeFocusSlots,
+  layoutTimedBlocks,
+} from "./personal-planner";
 import type { CalendarCommitment, PersonalTask } from "./personal-types";
 
 function makeTask(overrides: Partial<PersonalTask>): PersonalTask {
@@ -26,6 +31,20 @@ function makeTask(overrides: Partial<PersonalTask>): PersonalTask {
 describe("personal planner", () => {
   const today = new Date(2026, 11, 16, 9, 0, 0);
   const todayKey = "2026-12-16";
+
+  test("lays overlapping calendar blocks side by side", () => {
+    const placements = layoutTimedBlocks([
+      { id: "a", start: 540, end: 600 },
+      { id: "b", start: 570, end: 630 },
+      { id: "c", start: 600, end: 660 },
+      { id: "d", start: 660, end: 690 },
+    ]);
+
+    expect(placements.get("a")).toEqual({ lane: 0, lanes: 2 });
+    expect(placements.get("b")).toEqual({ lane: 1, lanes: 2 });
+    expect(placements.get("c")).toEqual({ lane: 0, lanes: 2 });
+    expect(placements.get("d")).toEqual({ lane: 0, lanes: 1 });
+  });
 
   test("finds free focus windows around busy blocks", () => {
     const free = findFreeFocusSlots(
