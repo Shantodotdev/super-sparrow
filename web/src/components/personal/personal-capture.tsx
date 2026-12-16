@@ -17,6 +17,7 @@ type PersonalCaptureProps = {
   lists: PersonalList[];
   activeView: PersonalView;
   activeListId: string | null;
+  disabled: boolean;
   onAdd: (input: NewPersonalTaskInput) => void;
 };
 
@@ -31,7 +32,13 @@ const tokenTone: Record<string, string> = {
 };
 
 /** Natural-language quick capture bar using shared Select and Input components. */
-export function PersonalCapture({ lists, activeView, activeListId, onAdd }: PersonalCaptureProps) {
+export function PersonalCapture({
+  lists,
+  activeView,
+  activeListId,
+  disabled,
+  onAdd,
+}: PersonalCaptureProps) {
   const [text, setText] = useState("");
   const [showOptions, setShowOptions] = useState(false);
   const [manualPriority, setManualPriority] = useState<PersonalPriority>("");
@@ -73,7 +80,7 @@ export function PersonalCapture({ lists, activeView, activeListId, onAdd }: Pers
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const title = parsed.title || text.trim();
-    if (!title) return;
+    if (!title || disabled) return;
 
     const now = new Date();
     const defaultScheduledDate =
@@ -115,6 +122,7 @@ export function PersonalCapture({ lists, activeView, activeListId, onAdd }: Pers
           onChange={(event) => setText(event.target.value)}
           placeholder='Add a personal task… e.g. "Draft OAuth spec due fri !high"'
           aria-label="Quick capture personal task"
+          maxLength={300}
           className="h-10 w-full border-0 bg-transparent px-1 text-[15px] text-[#edf0f6] placeholder:text-[#6f7e94] focus:outline-none focus-visible:outline-none"
         />
         <button
@@ -132,7 +140,7 @@ export function PersonalCapture({ lists, activeView, activeListId, onAdd }: Pers
         </button>
         <button
           type="submit"
-          disabled={!text.trim()}
+          disabled={disabled || !text.trim()}
           className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#5f7fff] bg-[#2455eb] px-4 text-[14px] font-[550] text-white shadow-[0_4px_14px_#2455eb38,inset_0_1px_#ffffff24] transition-colors hover:border-[#89a0ff] hover:bg-[#3566f6] disabled:opacity-40"
         >
           Add

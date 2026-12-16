@@ -1,13 +1,25 @@
-import { addDays, subDays } from "date-fns";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { addDays } from "date-fns";
 import {
   createContext,
   useCallback,
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
+import { fetchPersonalWorkspace, sendPersonalChanges } from "../queries/personal";
+import { useToast } from "../components/toast";
+import {
+  applyChanges,
+  hasChanges,
+  invertChanges,
+  mergeChanges,
+  noChanges,
+  type PersonalChanges,
+} from "./personal-changes";
 import { toDateKey } from "./personal-parse";
 import { isTaskOverdue } from "./personal-planner";
 import type {
@@ -15,178 +27,19 @@ import type {
   InboxItem,
   PersonalList,
   PersonalPriority,
-  PersonalSnapshot,
   PersonalTask,
+  PersonalWorkspace,
   PlanProposalChange,
 } from "./personal-types";
 
-const storagePrefix = "sparrow:personal:v1:";
+const inboxStoragePrefix = "sparrow:personal-inbox:v1:";
 const maxHistory = 30;
+const saveDelay = 300;
 
-function makeId(prefix: string): string {
-  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function createInitialSnapshot(now: Date = new Date()): PersonalSnapshot {
+/** Sample calendar entries and inbox items, shown until those features have a backend. */
+function createSamples(now: Date = new Date()) {
   const today = toDateKey(now);
-  const yesterday = toDateKey(subDays(now, 1));
   const tomorrow = toDateKey(addDays(now, 1));
-  const inTwoDays = toDateKey(addDays(now, 2));
-  const inFourDays = toDateKey(addDays(now, 4));
-  const isoNow = now.toISOString();
-
-  const lists: PersonalList[] = [
-    { id: "deep-work", name: "Deep Work", color: "#5379ff" },
-    { id: "engineering", name: "Engineering", color: "#4fc3f7" },
-    { id: "personal", name: "Personal", color: "#44ce91" },
-  ];
-
-  const tasks: PersonalTask[] = [
-    {
-      id: "pt-1",
-      title: "Finalize personal planning navigation & keyboard flow",
-      notes:
-        "Double-check narrow rail mode and make sure Activity stays removed from global and project nav.",
-      completed: false,
-      completedAt: null,
-      important: true,
-      priority: "high",
-      listId: "deep-work",
-      dueDate: today,
-      scheduledDate: today,
-      scheduledStartMinutes: 9 * 60 + 30,
-      estimatedMinutes: 60,
-      subtasks: [
-        { id: "st-1", title: "Verify sidebar Personal / Projects / System groups", done: true },
-        { id: "st-2", title: "Check calendar drag-and-drop time blocks", done: false },
-        { id: "st-3", title: "Review AI daily planner preview & undo", done: false },
-      ],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-2",
-      title: "Review open pull requests and clear blocking findings",
-      notes: "Focus on review turnaround before afternoon focus block.",
-      completed: false,
-      completedAt: null,
-      important: true,
-      priority: "urgent",
-      listId: "engineering",
-      dueDate: today,
-      scheduledDate: today,
-      scheduledStartMinutes: 11 * 60 + 30,
-      estimatedMinutes: 45,
-      subtasks: [],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-3",
-      title: "Draft OAuth consent & scope notes for remote MCP agents",
-      notes: "Keep personal task scopes strictly separated from team project scopes.",
-      completed: false,
-      completedAt: null,
-      important: false,
-      priority: "high",
-      listId: "deep-work",
-      dueDate: inTwoDays,
-      scheduledDate: today,
-      scheduledStartMinutes: null,
-      estimatedMinutes: 90,
-      subtasks: [
-        { id: "st-4", title: "Compare local stdio vs remote HTTPS auth", done: false },
-        { id: "st-5", title: "List revocation and consent UX states", done: false },
-      ],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-4",
-      title: "Follow up on yesterday's backup restore checklist",
-      notes: "Verify encrypted archive rotation notes before next release.",
-      completed: false,
-      completedAt: null,
-      important: false,
-      priority: "medium",
-      listId: "engineering",
-      dueDate: yesterday,
-      scheduledDate: yesterday,
-      scheduledStartMinutes: null,
-      estimatedMinutes: 30,
-      subtasks: [],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-5",
-      title: "Prepare weekly engineering summary & milestone check-in",
-      notes: "",
-      completed: false,
-      completedAt: null,
-      important: false,
-      priority: "medium",
-      listId: "engineering",
-      dueDate: tomorrow,
-      scheduledDate: tomorrow,
-      scheduledStartMinutes: 10 * 60,
-      estimatedMinutes: 45,
-      subtasks: [],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-6",
-      title: "Organize quick capture notes from this week",
-      notes: "Sort loose thoughts into lists or convert actionable ones into shared issues.",
-      completed: false,
-      completedAt: null,
-      important: false,
-      priority: "low",
-      listId: "inbox",
-      dueDate: null,
-      scheduledDate: null,
-      scheduledStartMinutes: null,
-      estimatedMinutes: 20,
-      subtasks: [],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-7",
-      title: "Book dentist appointment and renew hardware security key backup",
-      notes: "",
-      completed: false,
-      completedAt: null,
-      important: false,
-      priority: "low",
-      listId: "personal",
-      dueDate: inFourDays,
-      scheduledDate: inTwoDays,
-      scheduledStartMinutes: 16 * 60,
-      estimatedMinutes: 30,
-      subtasks: [],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-    {
-      id: "pt-8",
-      title: "Explore custom Sand & AMOLED theme token palettes",
-      notes: "Save for Phase 1 appearance polish.",
-      completed: false,
-      completedAt: null,
-      important: false,
-      priority: "",
-      listId: "deep-work",
-      dueDate: null,
-      scheduledDate: null,
-      scheduledStartMinutes: null,
-      estimatedMinutes: 60,
-      subtasks: [],
-      createdAt: isoNow,
-      updatedAt: isoNow,
-    },
-  ];
 
   const commitments: CalendarCommitment[] = [
     {
@@ -281,27 +134,16 @@ function createInitialSnapshot(now: Date = new Date()): PersonalSnapshot {
     },
   ];
 
-  return { tasks, lists, commitments, inbox };
+  return { commitments, inbox };
 }
 
-function loadSnapshot(actorId: string): PersonalSnapshot {
-  if (typeof window === "undefined") return createInitialSnapshot();
+function loadInbox(actorId: string, samples: InboxItem[]): InboxItem[] {
   try {
-    const raw = window.localStorage.getItem(`${storagePrefix}${actorId}`);
-    if (!raw) return createInitialSnapshot();
-    const parsed = JSON.parse(raw) as Partial<PersonalSnapshot>;
-    if (!Array.isArray(parsed.tasks) || !Array.isArray(parsed.lists)) {
-      return createInitialSnapshot();
-    }
-    const fallback = createInitialSnapshot();
-    return {
-      tasks: parsed.tasks,
-      lists: parsed.lists,
-      commitments: Array.isArray(parsed.commitments) ? parsed.commitments : fallback.commitments,
-      inbox: Array.isArray(parsed.inbox) ? parsed.inbox : fallback.inbox,
-    };
+    const raw = window.localStorage.getItem(`${inboxStoragePrefix}${actorId}`);
+    const parsed: unknown = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? (parsed as InboxItem[]) : samples;
   } catch {
-    return createInitialSnapshot();
+    return samples;
   }
 }
 
@@ -322,6 +164,10 @@ type PersonalStoreValue = {
   lists: PersonalList[];
   commitments: CalendarCommitment[];
   inbox: InboxItem[];
+  /** True until the tracker has loaded from the server; edits are ignored until then. */
+  loading: boolean;
+  error: Error | null;
+  reload: () => void;
   canUndo: boolean;
   canRedo: boolean;
   lastActionLabel: string | null;
@@ -358,89 +204,169 @@ type PersonalStoreValue = {
 
 const PersonalContext = createContext<PersonalStoreValue | null>(null);
 
+type HistoryEntry = { changes: PersonalChanges; inverse: PersonalChanges };
+
 type HistoryState = {
-  past: PersonalSnapshot[];
-  present: PersonalSnapshot;
-  future: PersonalSnapshot[];
+  past: HistoryEntry[];
+  future: HistoryEntry[];
   lastActionLabel: string | null;
 };
 
+const emptyHistory: HistoryState = { past: [], future: [], lastActionLabel: null };
+const emptyWorkspace: PersonalWorkspace = { tasks: [], lists: [] };
+
 /**
- * Owner-scoped local store for Personal Issues, Calendar time blocks, and Actionable Inbox.
- * Persists per signed-in person in localStorage until backend personal endpoints are added.
+ * The signed-in person's personal tasks, kept on the server. Edits show at once and are saved in
+ * order, one request at a time; edits made while waiting are combined. Mount it with the person's
+ * ID as its key, so nothing carries over between accounts.
  */
 export function PersonalProvider({ actorId, children }: { actorId: string; children: ReactNode }) {
-  const [history, setHistory] = useState<HistoryState>(() => ({
-    past: [],
-    present: loadSnapshot(actorId),
-    future: [],
-    lastActionLabel: null,
-  }));
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
+  const queryKey = useMemo(() => ["personal", actorId], [actorId]);
+
+  const pending = useRef<PersonalChanges>(noChanges);
+  const sending = useRef<PersonalChanges>(noChanges);
+  const timer = useRef<number | undefined>(undefined);
+  const historyRef = useRef<HistoryState>(emptyHistory);
+  const [history, setHistory] = useState<HistoryState>(emptyHistory);
+
+  const workspaceQuery = useQuery({
+    queryKey,
+    // Unsaved edits are replayed over what the server returns, so a refresh never hides them.
+    queryFn: async () => {
+      const workspace = await fetchPersonalWorkspace();
+      return applyChanges(applyChanges(workspace, sending.current), pending.current);
+    },
+    staleTime: 15_000,
+    refetchOnWindowFocus: "always",
+  });
+  const workspace = workspaceQuery.data ?? emptyWorkspace;
+
+  const updateHistory = useCallback((next: HistoryState) => {
+    historyRef.current = next;
+    setHistory(next);
+  }, []);
+
+  const flush = useCallback(
+    async (closing = false) => {
+      window.clearTimeout(timer.current);
+      if (hasChanges(sending.current) && !closing) return;
+
+      // A title being retyped can be empty for a moment; it is sent once it has text again.
+      const changes = {
+        ...pending.current,
+        putTasks: pending.current.putTasks.filter((task) => task.title.trim()),
+      };
+      pending.current = noChanges;
+      if (!hasChanges(changes)) return;
+      sending.current = changes;
+
+      try {
+        await sendPersonalChanges(changes, closing);
+        sending.current = noChanges;
+        await queryClient.cancelQueries({ queryKey });
+        if (hasChanges(pending.current)) void flush();
+      } catch (error) {
+        // The screen no longer matches the server, so drop the unsaved edits and reload.
+        sending.current = noChanges;
+        pending.current = noChanges;
+        updateHistory(emptyHistory);
+        notify(`Could not save: ${error instanceof Error ? error.message : "request failed"}`);
+        void queryClient.invalidateQueries({ queryKey });
+      }
+    },
+    [notify, queryClient, queryKey, updateHistory],
+  );
 
   useEffect(() => {
-    setHistory({
-      past: [],
-      present: loadSnapshot(actorId),
-      future: [],
-      lastActionLabel: null,
-    });
-  }, [actorId]);
+    const saveNow = () => void flush(true);
+    window.addEventListener("pagehide", saveNow);
+    return () => {
+      window.removeEventListener("pagehide", saveNow);
+      saveNow();
+    };
+  }, [flush]);
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(`${storagePrefix}${actorId}`, JSON.stringify(history.present));
-    } catch {
-      // Blocked storage keeps state in memory for the current session.
-    }
-  }, [actorId, history.present]);
+  const read = useCallback(
+    () => queryClient.getQueryData<PersonalWorkspace>(queryKey),
+    [queryClient, queryKey],
+  );
 
+  /** Shows changes at once and queues them to be saved. */
+  const save = useCallback(
+    (changes: PersonalChanges) => {
+      void queryClient.cancelQueries({ queryKey });
+      queryClient.setQueryData<PersonalWorkspace>(queryKey, (current) =>
+        current ? applyChanges(current, changes) : current,
+      );
+      pending.current = mergeChanges(pending.current, changes);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => void flush(), saveDelay);
+    },
+    [flush, queryClient, queryKey],
+  );
+
+  /** Saves an edit that can be undone. */
   const commit = useCallback(
-    (updater: (current: PersonalSnapshot) => PersonalSnapshot, label: string) => {
-      setHistory((state) => {
-        const next = updater(state.present);
-        if (next === state.present) return state;
-        return {
-          past: [...state.past.slice(-(maxHistory - 1)), state.present],
-          present: next,
-          future: [],
-          lastActionLabel: label,
-        };
+    (changes: Partial<PersonalChanges>, label: string) => {
+      const current = read();
+      const complete = { ...noChanges, ...changes };
+      if (!current || !hasChanges(complete)) return;
+
+      const entry = { changes: complete, inverse: invertChanges(current, complete) };
+      save(complete);
+      updateHistory({
+        past: [...historyRef.current.past.slice(-(maxHistory - 1)), entry],
+        future: [],
+        lastActionLabel: label,
       });
     },
-    [],
+    [read, save, updateHistory],
   );
 
   const undo = useCallback(() => {
-    setHistory((state) => {
-      const previous = state.past.at(-1);
-      if (!previous) return state;
-      return {
-        past: state.past.slice(0, -1),
-        present: previous,
-        future: [state.present, ...state.future],
-        lastActionLabel: "Undid last change",
-      };
+    const { past, future } = historyRef.current;
+    const entry = past.at(-1);
+    if (!entry) return;
+    save(entry.inverse);
+    updateHistory({
+      past: past.slice(0, -1),
+      future: [entry, ...future],
+      lastActionLabel: "Undid last change",
     });
-  }, []);
+  }, [save, updateHistory]);
 
   const redo = useCallback(() => {
-    setHistory((state) => {
-      const next = state.future[0];
-      if (!next) return state;
-      return {
-        past: [...state.past, state.present],
-        present: next,
-        future: state.future.slice(1),
-        lastActionLabel: "Redid change",
-      };
+    const { past, future } = historyRef.current;
+    const entry = future[0];
+    if (!entry) return;
+    save(entry.changes);
+    updateHistory({
+      past: [...past, entry],
+      future: future.slice(1),
+      lastActionLabel: "Redid change",
     });
-  }, []);
+  }, [save, updateHistory]);
+
+  /** Commits new versions of the tasks `change` returns for the matching IDs. */
+  const editTasks = useCallback(
+    (ids: string[], change: (task: PersonalTask) => Partial<PersonalTask>, label: string) => {
+      const now = new Date().toISOString();
+      const wanted = new Set(ids);
+      const putTasks = (read()?.tasks ?? [])
+        .filter((task) => wanted.has(task.id))
+        .map((task) => ({ ...task, ...change(task), updatedAt: now }));
+      commit({ putTasks }, label);
+    },
+    [commit, read],
+  );
 
   const addTask = useCallback(
     (input: NewPersonalTaskInput): PersonalTask => {
       const now = new Date().toISOString();
       const task: PersonalTask = {
-        id: makeId("pt"),
+        id: crypto.randomUUID(),
         title: input.title.trim(),
         notes: input.notes ?? "",
         completed: false,
@@ -456,75 +382,39 @@ export function PersonalProvider({ actorId, children }: { actorId: string; child
         createdAt: now,
         updatedAt: now,
       };
-      commit((s) => ({ ...s, tasks: [task, ...s.tasks] }), `Added "${task.title}"`);
+      commit({ putTasks: [task] }, `Added "${task.title}"`);
       return task;
     },
     [commit],
   );
 
   const updateTask = useCallback(
-    (
-      id: string,
-      patch: Partial<Omit<PersonalTask, "id" | "createdAt">>,
-      label = "Updated task",
-    ) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === id ? { ...task, ...patch, updatedAt: now } : task,
-          ),
-        }),
-        label,
-      );
-    },
-    [commit],
+    (id: string, patch: Partial<Omit<PersonalTask, "id" | "createdAt">>, label = "Updated task") =>
+      editTasks([id], () => patch, label),
+    [editTasks],
   );
 
   const toggleComplete = useCallback(
-    (id: string) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) => {
-            if (task.id !== id) return task;
-            const completed = !task.completed;
-            return {
-              ...task,
-              completed,
-              completedAt: completed ? now : null,
-              updatedAt: now,
-            };
-          }),
+    (id: string) =>
+      editTasks(
+        [id],
+        (task) => ({
+          completed: !task.completed,
+          completedAt: task.completed ? null : new Date().toISOString(),
         }),
         "Toggled completion",
-      );
-    },
-    [commit],
+      ),
+    [editTasks],
   );
 
   const toggleImportant = useCallback(
-    (id: string) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === id ? { ...task, important: !task.important, updatedAt: now } : task,
-          ),
-        }),
-        "Updated importance",
-      );
-    },
-    [commit],
+    (id: string) =>
+      editTasks([id], (task) => ({ important: !task.important }), "Updated importance"),
+    [editTasks],
   );
 
   const deleteTask = useCallback(
-    (id: string) => {
-      commit((s) => ({ ...s, tasks: s.tasks.filter((task) => task.id !== id) }), "Deleted task");
-    },
+    (id: string) => commit({ deleteTasks: [id] }, "Deleted task"),
     [commit],
   );
 
@@ -532,304 +422,178 @@ export function PersonalProvider({ actorId, children }: { actorId: string; child
     (taskId: string, title: string) => {
       const trimmed = title.trim();
       if (!trimmed) return;
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === taskId
-              ? {
-                  ...task,
-                  subtasks: [...task.subtasks, { id: makeId("st"), title: trimmed, done: false }],
-                  updatedAt: now,
-                }
-              : task,
-          ),
-        }),
-        "Added subtask",
-      );
+      const subtask = { id: crypto.randomUUID(), title: trimmed, done: false };
+      editTasks([taskId], (task) => ({ subtasks: [...task.subtasks, subtask] }), "Added subtask");
     },
-    [commit],
+    [editTasks],
   );
 
   const toggleSubtask = useCallback(
-    (taskId: string, subtaskId: string) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === taskId
-              ? {
-                  ...task,
-                  subtasks: task.subtasks.map((sub) =>
-                    sub.id === subtaskId ? { ...sub, done: !sub.done } : sub,
-                  ),
-                  updatedAt: now,
-                }
-              : task,
+    (taskId: string, subtaskId: string) =>
+      editTasks(
+        [taskId],
+        (task) => ({
+          subtasks: task.subtasks.map((sub) =>
+            sub.id === subtaskId ? { ...sub, done: !sub.done } : sub,
           ),
         }),
         "Updated subtask",
-      );
-    },
-    [commit],
+      ),
+    [editTasks],
   );
 
   const deleteSubtask = useCallback(
-    (taskId: string, subtaskId: string) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === taskId
-              ? {
-                  ...task,
-                  subtasks: task.subtasks.filter((sub) => sub.id !== subtaskId),
-                  updatedAt: now,
-                }
-              : task,
-          ),
-        }),
+    (taskId: string, subtaskId: string) =>
+      editTasks(
+        [taskId],
+        (task) => ({ subtasks: task.subtasks.filter((sub) => sub.id !== subtaskId) }),
         "Removed subtask",
-      );
-    },
-    [commit],
+      ),
+    [editTasks],
   );
 
   const scheduleTask = useCallback(
-    (taskId: string, date: string, startMinutes: number | null, estimatedMinutes?: number) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === taskId
-              ? {
-                  ...task,
-                  scheduledDate: date,
-                  scheduledStartMinutes: startMinutes,
-                  estimatedMinutes: estimatedMinutes ?? task.estimatedMinutes,
-                  updatedAt: now,
-                }
-              : task,
-          ),
+    (taskId: string, date: string, startMinutes: number | null, estimatedMinutes?: number) =>
+      editTasks(
+        [taskId],
+        (task) => ({
+          scheduledDate: date,
+          scheduledStartMinutes: startMinutes,
+          estimatedMinutes: estimatedMinutes ?? task.estimatedMinutes,
         }),
         "Scheduled task",
-      );
-    },
-    [commit],
+      ),
+    [editTasks],
   );
 
   const unscheduleTask = useCallback(
-    (taskId: string) => {
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) =>
-            task.id === taskId
-              ? {
-                  ...task,
-                  scheduledDate: null,
-                  scheduledStartMinutes: null,
-                  updatedAt: now,
-                }
-              : task,
-          ),
-        }),
+    (taskId: string) =>
+      editTasks(
+        [taskId],
+        () => ({ scheduledDate: null, scheduledStartMinutes: null }),
         "Unscheduled task",
-      );
-    },
-    [commit],
+      ),
+    [editTasks],
   );
 
   const applyPlanProposal = useCallback(
     (changes: PlanProposalChange[]) => {
-      if (!changes.length) return;
-      const byId = new Map(changes.map((c) => [c.taskId, c]));
-      const now = new Date().toISOString();
-      commit(
-        (s) => ({
-          ...s,
-          tasks: s.tasks.map((task) => {
-            const change = byId.get(task.id);
-            if (!change) return task;
-            return {
-              ...task,
-              scheduledDate: change.toDate,
-              scheduledStartMinutes: change.toStartMinutes,
-              estimatedMinutes: change.durationMinutes,
-              updatedAt: now,
-            };
-          }),
-        }),
+      const byId = new Map(changes.map((change) => [change.taskId, change]));
+      editTasks(
+        [...byId.keys()],
+        (task) => {
+          const change = byId.get(task.id)!;
+          return {
+            scheduledDate: change.toDate,
+            scheduledStartMinutes: change.toStartMinutes,
+            estimatedMinutes: change.durationMinutes,
+          };
+        },
         `Applied daily plan (${changes.length} ${changes.length === 1 ? "block" : "blocks"})`,
       );
     },
-    [commit],
+    [editTasks],
   );
 
   const moveUnfinishedToToday = useCallback((): number => {
     const todayKey = toDateKey(new Date());
-    const overdueIds = history.present.tasks
+    const overdueIds = (read()?.tasks ?? [])
       .filter((task) => isTaskOverdue(task, todayKey))
       .map((task) => task.id);
-    if (!overdueIds.length) return 0;
-    const set = new Set(overdueIds);
-    const now = new Date().toISOString();
-    commit(
-      (s) => ({
-        ...s,
-        tasks: s.tasks.map((task) =>
-          set.has(task.id)
-            ? {
-                ...task,
-                scheduledDate: todayKey,
-                scheduledStartMinutes: null,
-                updatedAt: now,
-              }
-            : task,
-        ),
-      }),
+    editTasks(
+      overdueIds,
+      () => ({ scheduledDate: todayKey, scheduledStartMinutes: null }),
       `Moved ${overdueIds.length} unfinished ${overdueIds.length === 1 ? "task" : "tasks"} to Today`,
     );
     return overdueIds.length;
-  }, [commit, history.present.tasks]);
+  }, [editTasks, read]);
 
   const addList = useCallback(
     (name: string, color: string): PersonalList => {
-      const list: PersonalList = { id: makeId("list"), name: name.trim(), color };
-      commit((s) => ({ ...s, lists: [...s.lists, list] }), `Created list "${list.name}"`);
+      const list: PersonalList = { id: crypto.randomUUID(), name: name.trim(), color };
+      commit({ putLists: [list] }, `Created list "${list.name}"`);
       return list;
     },
     [commit],
   );
 
   const deleteList = useCallback(
-    (id: string) => {
-      commit(
-        (s) => ({
-          ...s,
-          lists: s.lists.filter((list) => list.id !== id),
-          tasks: s.tasks.map((task) => (task.listId === id ? { ...task, listId: "inbox" } : task)),
-        }),
-        "Deleted list",
-      );
-    },
+    (id: string) => commit({ deleteLists: [id] }, "Deleted list"),
     [commit],
+  );
+
+  const [samples] = useState(() => createSamples());
+  const [inbox, setInbox] = useState(() => loadInbox(actorId, samples.inbox));
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(`${inboxStoragePrefix}${actorId}`, JSON.stringify(inbox));
+    } catch {
+      // Blocked storage keeps the inbox in memory for this session.
+    }
+  }, [actorId, inbox]);
+
+  const editInbox = useCallback(
+    (id: string | null, change: (item: InboxItem) => Partial<InboxItem>) =>
+      setInbox((items) =>
+        items.map((item) => (id === null || item.id === id ? { ...item, ...change(item) } : item)),
+      ),
+    [],
   );
 
   const markInboxRead = useCallback(
-    (id: string, read = true) => {
-      commit(
-        (s) => ({
-          ...s,
-          inbox: s.inbox.map((item) => (item.id === id ? { ...item, read } : item)),
-        }),
-        read ? "Marked read" : "Marked unread",
-      );
-    },
-    [commit],
+    (id: string, read = true) => editInbox(id, () => ({ read })),
+    [editInbox],
   );
 
-  const markAllInboxRead = useCallback(() => {
-    commit(
-      (s) => ({
-        ...s,
-        inbox: s.inbox.map((item) => ({ ...item, read: true })),
-      }),
-      "Marked all read",
-    );
-  }, [commit]);
+  const markAllInboxRead = useCallback(() => editInbox(null, () => ({ read: true })), [editInbox]);
 
   const toggleInboxResolved = useCallback(
-    (id: string) => {
-      commit(
-        (s) => ({
-          ...s,
-          inbox: s.inbox.map((item) =>
-            item.id === id
-              ? { ...item, resolved: !item.resolved, read: true, snoozedUntil: null }
-              : item,
-          ),
-        }),
-        "Updated inbox item",
-      );
-    },
-    [commit],
+    (id: string) =>
+      editInbox(id, (item) => ({ resolved: !item.resolved, read: true, snoozedUntil: null })),
+    [editInbox],
   );
 
   const snoozeInboxItem = useCallback(
-    (id: string, label: string | null) => {
-      commit(
-        (s) => ({
-          ...s,
-          inbox: s.inbox.map((item) =>
-            item.id === id ? { ...item, snoozedUntil: label, read: true } : item,
-          ),
-        }),
-        label ? `Snoozed until ${label}` : "Unsnoozed item",
-      );
-    },
-    [commit],
+    (id: string, label: string | null) =>
+      editInbox(id, () => ({ snoozedUntil: label, read: true })),
+    [editInbox],
   );
 
-  const value = useMemo<PersonalStoreValue>(
-    () => ({
-      tasks: history.present.tasks,
-      lists: history.present.lists,
-      commitments: history.present.commitments,
-      inbox: history.present.inbox,
-      canUndo: history.past.length > 0,
-      canRedo: history.future.length > 0,
-      lastActionLabel: history.lastActionLabel,
-      undo,
-      redo,
-      addTask,
-      updateTask,
-      toggleComplete,
-      toggleImportant,
-      deleteTask,
-      addSubtask,
-      toggleSubtask,
-      deleteSubtask,
-      scheduleTask,
-      unscheduleTask,
-      applyPlanProposal,
-      moveUnfinishedToToday,
-      addList,
-      deleteList,
-      markInboxRead,
-      markAllInboxRead,
-      toggleInboxResolved,
-      snoozeInboxItem,
-    }),
-    [
-      history,
-      undo,
-      redo,
-      addTask,
-      updateTask,
-      toggleComplete,
-      toggleImportant,
-      deleteTask,
-      addSubtask,
-      toggleSubtask,
-      deleteSubtask,
-      scheduleTask,
-      unscheduleTask,
-      applyPlanProposal,
-      moveUnfinishedToToday,
-      addList,
-      deleteList,
-      markInboxRead,
-      markAllInboxRead,
-      toggleInboxResolved,
-      snoozeInboxItem,
-    ],
-  );
+  const reload = useCallback(() => void workspaceQuery.refetch(), [workspaceQuery]);
+
+  const value: PersonalStoreValue = {
+    tasks: workspace.tasks,
+    lists: workspace.lists,
+    commitments: samples.commitments,
+    inbox,
+    loading: workspaceQuery.isPending,
+    error: workspaceQuery.data ? null : workspaceQuery.error,
+    reload,
+    canUndo: history.past.length > 0,
+    canRedo: history.future.length > 0,
+    lastActionLabel: history.lastActionLabel,
+    undo,
+    redo,
+    addTask,
+    updateTask,
+    toggleComplete,
+    toggleImportant,
+    deleteTask,
+    addSubtask,
+    toggleSubtask,
+    deleteSubtask,
+    scheduleTask,
+    unscheduleTask,
+    applyPlanProposal,
+    moveUnfinishedToToday,
+    addList,
+    deleteList,
+    markInboxRead,
+    markAllInboxRead,
+    toggleInboxResolved,
+    snoozeInboxItem,
+  };
 
   return <PersonalContext.Provider value={value}>{children}</PersonalContext.Provider>;
 }

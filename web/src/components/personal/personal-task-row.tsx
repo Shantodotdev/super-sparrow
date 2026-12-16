@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { addDays, format, parseISO } from "date-fns";
 import { issuePriorityColor, issuePriorityIcon, issuePriorityLabel } from "../../lib/issue-status";
 import { toDateKey } from "../../lib/personal-parse";
@@ -11,6 +12,7 @@ type PersonalTaskRowProps = {
   selected?: boolean;
   hideTodayLabel?: boolean;
   onSelect: () => void;
+  onContextMenu: (event: MouseEvent) => void;
   onToggleComplete: () => void;
   onToggleImportant: () => void;
   onQuickScheduleToday?: () => void;
@@ -34,6 +36,7 @@ export function PersonalTaskRow({
   selected = false,
   hideTodayLabel = false,
   onSelect,
+  onContextMenu,
   onToggleComplete,
   onToggleImportant,
   onQuickScheduleToday,
@@ -49,6 +52,7 @@ export function PersonalTaskRow({
   return (
     <div
       onClick={onSelect}
+      onContextMenu={onContextMenu}
       className={`group/row flex min-h-[45px] cursor-pointer items-center gap-4 rounded-[10px] px-[12px] py-[6px] transition-[background-color] duration-160 ease-[ease] motion-reduce:transition-none ${
         selected ? "bg-[#1a2237]" : "hover:bg-[#18191a]"
       }`}

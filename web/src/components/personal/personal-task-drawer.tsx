@@ -137,6 +137,7 @@ export function PersonalTaskDrawer({
               <Input
                 type="text"
                 aria-label="Task title"
+                maxLength={300}
                 value={activeTask.title}
                 onChange={(event) =>
                   onUpdate(activeTask.id, { title: event.target.value }, "Renamed task")

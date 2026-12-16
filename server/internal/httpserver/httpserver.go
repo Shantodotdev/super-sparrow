@@ -127,6 +127,8 @@ func New(opts Options) http.Handler {
 	s.route("PATCH /api/me", humanOnly, s.updateProfile)
 	s.route("GET /api/me/shortcuts", humanOnly, s.keyboardShortcuts)
 	s.route("PATCH /api/me/shortcuts", humanOnly, s.updateKeyboardShortcut)
+	s.route("GET /api/me/personal", humanOnly, s.personalWorkspace)
+	s.route("POST /api/me/personal/changes", humanOnly, s.changePersonalWorkspace)
 	s.route("GET /api/avatars", humanOnly, s.listProfileAvatars)
 
 	s.route("GET /api/sessions", humanOnly, s.listSessions)

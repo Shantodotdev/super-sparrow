@@ -6,8 +6,10 @@ import { all, Filter } from "../components/filter";
 import { Icon, type IconName } from "../components/icon";
 import { Input } from "../components/input";
 import { PersonalCapture } from "../components/personal/personal-capture";
+import { usePersonalTaskContextMenu } from "../components/personal/personal-task-context-menu";
 import { PersonalTaskDrawer } from "../components/personal/personal-task-drawer";
 import { PersonalTaskRow } from "../components/personal/personal-task-row";
+import { RowsSkeleton } from "../components/skeleton";
 import { useToast } from "../components/toast";
 import {
   issuePriorities,
@@ -106,6 +108,7 @@ function PersonalIssuesPage() {
   const { data: me } = useQuery(meQuery);
   const { data: sharedIssues = [] } = useQuery(issuesQuery);
   const store = usePersonalStore();
+  const contextMenu = usePersonalTaskContextMenu();
 
   const [activeView, setActiveView] = useState<PersonalView>("today");
   const [activeListId, setActiveListId] = useState<string | null>(null);
@@ -203,7 +206,7 @@ function PersonalIssuesPage() {
       scheduledDate: todayKey,
       estimatedMinutes: 45,
       priority: issue.priority ?? "",
-      listId: "engineering",
+      listId: "inbox",
     });
     notify(`Added task for ${issue.key}`);
   };
@@ -378,7 +381,17 @@ function PersonalIssuesPage() {
         </header>
 
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-[26px] py-5 max-[700px]:px-4">
+          {store.error && (
+            <div role="alert" className="text-[#f38b8b]">
+              <p>{store.error.message}</p>
+              <button type="button" onClick={store.reload}>
+                Try again
+              </button>
+            </div>
+          )}
+
           <PersonalCapture
+            disabled={store.loading || !!store.error}
             lists={store.lists}
             activeView={activeView}
             activeListId={activeListId}
@@ -447,7 +460,9 @@ function PersonalIssuesPage() {
             </button>
           </div>
 
-          {openTasks.length === 0 && (!showCompleted || completedTasks.length === 0) ? (
+          {store.loading ? (
+            <RowsSkeleton label="Loading personal tasks" rows={4} />
+          ) : openTasks.length === 0 && (!showCompleted || completedTasks.length === 0) ? (
             <div className="grid justify-items-center gap-2.5 rounded-xl border border-dashed border-[#2a303a] bg-[#0c0e12] px-6 py-14 text-center">
               <Icon name="square-check" className="size-8 text-[#6e7d92]" />
               <h2 className="text-[16px] font-semibold text-[#edf0f6]">Nothing here yet</h2>
@@ -473,6 +488,7 @@ function PersonalIssuesPage() {
                       selected={selectedTaskId === task.id}
                       hideTodayLabel={dateKey === todayKey}
                       onSelect={() => setSelectedTaskId(task.id)}
+                      onContextMenu={contextMenu.open(task)}
                       onToggleComplete={() => store.toggleComplete(task.id)}
                       onToggleImportant={() => store.toggleImportant(task.id)}
                     />
@@ -512,6 +528,7 @@ function PersonalIssuesPage() {
                       selected={selectedTaskId === task.id}
                       hideTodayLabel={inTodayView}
                       onSelect={() => setSelectedTaskId(task.id)}
+                      onContextMenu={contextMenu.open(task)}
                       onToggleComplete={() => store.toggleComplete(task.id)}
                       onToggleImportant={() => store.toggleImportant(task.id)}
                       onQuickScheduleToday={() => {
@@ -541,6 +558,7 @@ function PersonalIssuesPage() {
                       selected={selectedTaskId === task.id}
                       hideTodayLabel={inTodayView}
                       onSelect={() => setSelectedTaskId(task.id)}
+                      onContextMenu={contextMenu.open(task)}
                       onToggleComplete={() => store.toggleComplete(task.id)}
                       onToggleImportant={() => store.toggleImportant(task.id)}
                     />
@@ -568,6 +586,7 @@ function PersonalIssuesPage() {
                   selected={selectedTaskId === task.id}
                   hideTodayLabel={inTodayView}
                   onSelect={() => setSelectedTaskId(task.id)}
+                  onContextMenu={contextMenu.open(task)}
                   onToggleComplete={() => store.toggleComplete(task.id)}
                   onToggleImportant={() => store.toggleImportant(task.id)}
                 />
@@ -627,6 +646,8 @@ function PersonalIssuesPage() {
           )}
         </div>
       </div>
+
+      {contextMenu.menu}
 
       <PersonalTaskDrawer
         task={selectedTask}

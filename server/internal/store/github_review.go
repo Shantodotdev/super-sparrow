@@ -26,7 +26,10 @@ const (
 
 // personalEventKinds are events that only matter to the person who caused them. Activity feeds,
 // issue history, and event streams never list them.
-var personalEventKinds = []string{eventFilesViewed, eventFilesUnviewed}
+var personalEventKinds = []string{
+	eventFilesViewed, eventFilesUnviewed,
+	eventPersonalTaskSaved, eventPersonalTaskDeleted, eventPersonalListSaved, eventPersonalListDeleted,
+}
 
 // GitHubViewedFile is a file a person marked viewed in a pull request. HeadSHA is the pull
 // request head when they did, and FileSHA the file's blob SHA at that head.

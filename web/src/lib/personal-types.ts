@@ -81,9 +81,7 @@ export type InboxItem = {
   linkedKey?: string;
 };
 
-export type PersonalSnapshot = {
+export type PersonalWorkspace = {
   tasks: PersonalTask[];
   lists: PersonalList[];
-  commitments: CalendarCommitment[];
-  inbox: InboxItem[];
 };

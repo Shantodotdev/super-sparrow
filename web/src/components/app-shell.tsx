@@ -164,7 +164,7 @@ function Shell() {
   if (projects.data?.length === 0) return <ProjectOnboarding />;
 
   return (
-    <PersonalProvider actorId={identity.data.id}>
+    <PersonalProvider key={identity.data.id} actorId={identity.data.id}>
       <AppFrame>
         {projects.error && (
           <div role="alert" className="px-8 py-4 text-[#f38b8b]">
