@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
@@ -21,20 +20,9 @@ import { toDateKey } from "../lib/personal-parse";
 import { countPersonalViews, isTaskOverdue, matchesPersonalView } from "../lib/personal-planner";
 import { usePersonalStore } from "../lib/personal-store";
 import type { PersonalPriority, PersonalTask, PersonalView } from "../lib/personal-types";
-import type { Issue } from "../lib/types";
-import { issuesQuery } from "../queries/issues";
-import { loadQuery } from "../queries/options";
-import { meQuery, projectsQuery } from "../queries/project";
 
 export const Route = createFileRoute("/personal")({
   staticData: { section: "personal" },
-  loader: async ({ context }) => {
-    await Promise.all([
-      loadQuery(context.queryClient, meQuery),
-      loadQuery(context.queryClient, projectsQuery),
-    ]);
-    void context.queryClient.prefetchQuery(issuesQuery);
-  },
   component: PersonalIssuesPage,
 });
 
@@ -105,8 +93,6 @@ function TaskGroup({
 /** Owner-scoped Personal Issues workspace reusing Issues list layout and controls. */
 function PersonalIssuesPage() {
   const { notify } = useToast();
-  const { data: me } = useQuery(meQuery);
-  const { data: sharedIssues = [] } = useQuery(issuesQuery);
   const store = usePersonalStore();
   const contextMenu = usePersonalTaskContextMenu();
 
@@ -132,19 +118,6 @@ function PersonalIssuesPage() {
     setCollapsedGroups((items) =>
       items.includes(key) ? items.filter((item) => item !== key) : [...items, key],
     );
-
-  const assignedSharedIssues = useMemo(
-    () =>
-      sharedIssues.filter(
-        (issue) =>
-          issue.assignee_actor_id === me?.id &&
-          issue.status !== "done" &&
-          issue.status !== "canceled",
-      ),
-    [sharedIssues, me?.id],
-  );
-
-  const taskTitles = useMemo(() => new Set(store.tasks.map((task) => task.title)), [store.tasks]);
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -196,19 +169,6 @@ function PersonalIssuesPage() {
     setNewListName("");
     setCreatingList(false);
     setActiveListId(created.id);
-  };
-
-  const sharedIssueTaskTitle = (issue: Issue) => `Work on ${issue.key}: ${issue.title}`;
-
-  const handleAddSharedIssueTask = (issue: Issue) => {
-    store.addTask({
-      title: sharedIssueTaskTitle(issue),
-      scheduledDate: todayKey,
-      estimatedMinutes: 45,
-      priority: issue.priority ?? "",
-      listId: "inbox",
-    });
-    notify(`Added task for ${issue.key}`);
   };
 
   return (
@@ -592,57 +552,6 @@ function PersonalIssuesPage() {
                 />
               ))}
             </TaskGroup>
-          )}
-
-          {assignedSharedIssues.length > 0 && inTodayView && (
-            <section className="pt-2">
-              <div className="mb-1 flex items-center justify-between rounded-[8px] bg-[#27292c] px-[12px] py-[8px]">
-                <div className="flex items-center gap-[10px]">
-                  <Icon name="circle-user-round" className="text-[17px] text-[#8ba7ff]" />
-                  <strong>Assigned team issues</strong>
-                  <span className="text-[13px] font-medium text-[#9ba9bc]">
-                    {assignedSharedIssues.length}
-                  </span>
-                </div>
-                <Link
-                  to="/issues"
-                  className="text-[13px] font-medium text-[#8ba7ff] hover:text-[#bfd0ff]"
-                >
-                  Open My issues →
-                </Link>
-              </div>
-              <div>
-                {assignedSharedIssues.slice(0, 5).map((issue) => {
-                  const added = taskTitles.has(sharedIssueTaskTitle(issue));
-                  return (
-                    <div
-                      key={issue.id}
-                      className="flex min-h-[45px] items-center justify-between gap-3 rounded-[10px] px-[12px] py-[6px] transition-[background-color] duration-160 hover:bg-[#18191a]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <span className="w-[72px] shrink-0 text-[14px] text-[#aebed4]">
-                          {issue.key}
-                        </span>
-                        <span className="truncate text-[15px] text-[#eef0f5]">{issue.title}</span>
-                      </div>
-                      {added ? (
-                        <span className="shrink-0 text-[13px] font-medium text-[#44ce91]">
-                          Added
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleAddSharedIssueTask(issue)}
-                          className="shrink-0 rounded-full border border-[#2d3d64] bg-[#131d35] px-3 py-1 text-[13px] font-medium text-[#9cb8ff] hover:bg-[#1b294a]"
-                        >
-                          + Add to today
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
           )}
         </div>
       </div>
