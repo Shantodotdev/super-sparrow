@@ -8,21 +8,13 @@ import {
 } from "../../lib/issue-status";
 import { parsePersonalCapture, toDateKey } from "../../lib/personal-parse";
 import type { NewPersonalTaskInput } from "../../lib/personal-store";
-import type {
-  LinkedSharedRef,
-  PersonalList,
-  PersonalPriority,
-  PersonalView,
-} from "../../lib/personal-types";
-import type { Issue } from "../../lib/types";
+import type { PersonalList, PersonalPriority, PersonalView } from "../../lib/personal-types";
 import { Icon } from "../icon";
 import { Input } from "../input";
 import { Select } from "../select";
 
 type PersonalCaptureProps = {
   lists: PersonalList[];
-  sharedIssues: Issue[];
-  projectSlugById: Map<string, string>;
   activeView: PersonalView;
   activeListId: string | null;
   onAdd: (input: NewPersonalTaskInput) => void;
@@ -34,27 +26,17 @@ const tokenTone: Record<string, string> = {
   due: "border-[#634822] bg-[#2a1f10] text-[#f2c464]",
   duration: "border-[#244e5c] bg-[#10252e] text-[#7ed6f7]",
   priority: "border-[#61323b] bg-[#2b151a] text-[#f5a3ab]",
-  tag: "border-[#392d57] bg-[#1c162b] text-[#c4a6ff]",
   list: "border-[#235440] bg-[#10261e] text-[#6be0ad]",
-  recurrence: "border-[#2e3847] bg-[#171d26] text-[#c5d1e2]",
   flag: "border-[#5e4d20] bg-[#261f0d] text-[#f5d06f]",
 };
 
 /** Natural-language quick capture bar using shared Select and Input components. */
-export function PersonalCapture({
-  lists,
-  sharedIssues,
-  projectSlugById,
-  activeView,
-  activeListId,
-  onAdd,
-}: PersonalCaptureProps) {
+export function PersonalCapture({ lists, activeView, activeListId, onAdd }: PersonalCaptureProps) {
   const [text, setText] = useState("");
   const [showOptions, setShowOptions] = useState(false);
   const [manualPriority, setManualPriority] = useState<PersonalPriority>("");
   const [manualListId, setManualListId] = useState<string>("");
   const [manualDueDate, setManualDueDate] = useState<string>("");
-  const [linkedIssueKey, setLinkedIssueKey] = useState<string>("");
 
   const parsed = useMemo(() => parsePersonalCapture(text, lists), [text, lists]);
 
@@ -88,17 +70,6 @@ export function PersonalCapture({
     [],
   );
 
-  const issueOptions = useMemo(
-    () => [
-      { value: "", label: "None" },
-      ...sharedIssues.slice(0, 40).map((issue) => ({
-        value: issue.key,
-        label: `${issue.key} · ${issue.title}`,
-      })),
-    ],
-    [sharedIssues],
-  );
-
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     const title = parsed.title || text.trim();
@@ -113,38 +84,20 @@ export function PersonalCapture({
           ? toDateKey(addDays(now, 1))
           : null);
 
-    const linkedIssue = linkedIssueKey
-      ? sharedIssues.find((item) => item.key === linkedIssueKey)
-      : undefined;
-    const linkedRef: LinkedSharedRef | null = linkedIssue
-      ? {
-          kind: "issue",
-          key: linkedIssue.key,
-          title: linkedIssue.title,
-          projectSlug: projectSlugById.get(linkedIssue.project_id),
-          status: linkedIssue.status,
-        }
-      : null;
-
     onAdd({
       title,
       dueDate: parsed.dueDate ?? (manualDueDate || null),
-      scheduledDate: parsed.someday ? null : defaultScheduledDate,
-      scheduledStartMinutes: parsed.someday ? null : parsed.scheduledStartMinutes,
+      scheduledDate: defaultScheduledDate,
+      scheduledStartMinutes: parsed.scheduledStartMinutes,
       estimatedMinutes: parsed.estimatedMinutes ?? 30,
       priority: parsed.priority || manualPriority,
-      tags: parsed.tags,
       listId: parsed.listId ?? (manualListId || activeListId || "inbox"),
-      recurrence: parsed.recurrence,
-      someday: parsed.someday || activeView === "someday",
       important: parsed.important || activeView === "important",
-      linkedRef,
     });
 
     setText("");
     setManualPriority("");
     setManualDueDate("");
-    setLinkedIssueKey("");
   };
 
   return (
@@ -160,7 +113,7 @@ export function PersonalCapture({
           type="text"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder='Add a personal task… e.g. "Draft OAuth spec due fri !high #mcp"'
+          placeholder='Add a personal task… e.g. "Draft OAuth spec due fri !high"'
           aria-label="Quick capture personal task"
           className="h-10 w-full border-0 bg-transparent px-1 text-[15px] text-[#edf0f6] placeholder:text-[#6f7e94] focus:outline-none focus-visible:outline-none"
         />
@@ -204,7 +157,7 @@ export function PersonalCapture({
       )}
 
       {showOptions && (
-        <div className="mt-3 grid grid-cols-4 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[1020px]:grid-cols-2 max-[700px]:pl-0">
+        <div className="mt-3 grid grid-cols-3 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[1020px]:grid-cols-2 max-[700px]:pl-0">
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">List</span>
             <Select
@@ -233,16 +186,6 @@ export function PersonalCapture({
               value={manualDueDate}
               onChange={(event) => setManualDueDate(event.target.value)}
               className="rounded-[10px]"
-            />
-          </div>
-
-          <div className="grid gap-1.5">
-            <span className="text-[13px] font-medium text-[#8290a5]">Link shared issue</span>
-            <Select
-              label="Link shared issue"
-              value={linkedIssueKey}
-              onChange={setLinkedIssueKey}
-              options={issueOptions}
             />
           </div>
         </div>

@@ -10,18 +10,13 @@ function makeTask(overrides: Partial<PersonalTask>): PersonalTask {
     completed: false,
     completedAt: null,
     important: false,
-    someday: false,
     priority: "",
     listId: "inbox",
-    tags: [],
     dueDate: null,
     scheduledDate: null,
     scheduledStartMinutes: null,
     estimatedMinutes: 30,
-    recurrence: "",
-    reminderTime: null,
     subtasks: [],
-    linkedRef: null,
     createdAt: "2026-12-16T08:00:00Z",
     updatedAt: "2026-12-16T08:00:00Z",
     ...overrides,
@@ -59,7 +54,6 @@ describe("personal planner", () => {
         estimatedMinutes: 60,
         priority: "high",
       }),
-      makeTask({ id: "someday", title: "Later idea", someday: true, estimatedMinutes: 60 }),
     ];
     const commitments: CalendarCommitment[] = [
       {
@@ -93,7 +87,6 @@ describe("personal planner", () => {
       makeTask({ id: "2", scheduledDate: todayKey }),
       makeTask({ id: "3", scheduledDate: "2026-12-17" }),
       makeTask({ id: "4", important: true, scheduledDate: todayKey }),
-      makeTask({ id: "5", someday: true }),
       makeTask({ id: "6", scheduledDate: todayKey, completed: true }),
     ];
 
@@ -102,7 +95,6 @@ describe("personal planner", () => {
     expect(counts.today).toBe(2);
     expect(counts.tomorrow).toBe(1);
     expect(counts.important).toBe(1);
-    expect(counts.someday).toBe(1);
-    expect(counts.all).toBe(5);
+    expect(counts.all).toBe(4);
   });
 });

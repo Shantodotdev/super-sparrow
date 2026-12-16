@@ -1,8 +1,8 @@
 import { addDays, format, nextDay, type Day } from "date-fns";
-import type { PersonalList, PersonalPriority, RecurrenceRule } from "./personal-types";
+import type { PersonalList, PersonalPriority } from "./personal-types";
 
 export type ParsedCaptureToken = {
-  kind: "date" | "due" | "time" | "duration" | "priority" | "tag" | "list" | "recurrence" | "flag";
+  kind: "date" | "due" | "time" | "duration" | "priority" | "list" | "flag";
   label: string;
 };
 
@@ -13,10 +13,7 @@ export type ParsedCapture = {
   scheduledStartMinutes: number | null;
   estimatedMinutes: number | null;
   priority: PersonalPriority;
-  tags: string[];
   listId: string | null;
-  recurrence: RecurrenceRule;
-  someday: boolean;
   important: boolean;
   tokens: ParsedCaptureToken[];
 };
@@ -113,11 +110,8 @@ export function parsePersonalCapture(
   let scheduledStartMinutes: number | null = null;
   let estimatedMinutes: number | null = null;
   let priority: PersonalPriority = "";
-  let recurrence: RecurrenceRule = "";
-  let someday = false;
   let important = false;
   let listId: string | null = null;
-  const tags: string[] = [];
   const tokens: ParsedCaptureToken[] = [];
 
   text = text.replace(
@@ -130,20 +124,6 @@ export function parsePersonalCapture(
       return " ";
     },
   );
-
-  const recurrencePatterns: Array<{ pattern: RegExp; rule: RecurrenceRule; label: string }> = [
-    { pattern: /\b(?:every\s+weekday|weekdays)\b/gi, rule: "weekdays", label: "Weekdays" },
-    { pattern: /\b(?:every\s+day|daily)\b/gi, rule: "daily", label: "Daily" },
-    { pattern: /\b(?:every\s+week|weekly)\b/gi, rule: "weekly", label: "Weekly" },
-    { pattern: /\b(?:every\s+month|monthly)\b/gi, rule: "monthly", label: "Monthly" },
-  ];
-  for (const entry of recurrencePatterns) {
-    if (entry.pattern.test(text)) {
-      recurrence = entry.rule;
-      tokens.push({ kind: "recurrence", label: entry.label });
-      text = text.replace(entry.pattern, " ");
-    }
-  }
 
   text = text.replace(
     /(?:\bat\s+)?\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|\bat\s+(\d{1,2}):(\d{2})\b/gi,
@@ -205,21 +185,6 @@ export function parsePersonalCapture(
     return " ";
   });
 
-  if (/\bsomeday\b/i.test(text)) {
-    someday = true;
-    tokens.push({ kind: "flag", label: "Someday" });
-    text = text.replace(/\bsomeday\b/gi, " ");
-  }
-
-  text = text.replace(/(?:^|\s)#([a-z0-9][a-z0-9_-]*)/gi, (_, tag: string) => {
-    const normalized = tag.toLowerCase();
-    if (!tags.includes(normalized)) {
-      tags.push(normalized);
-      tokens.push({ kind: "tag", label: `#${normalized}` });
-    }
-    return " ";
-  });
-
   if (lists.length) {
     text = text.replace(/(?:^|\s)@([a-z0-9][a-z0-9_-]*)/gi, (match, slug: string) => {
       const normalized = slug.toLowerCase().replace(/[-_]+/g, " ");
@@ -235,31 +200,29 @@ export function parsePersonalCapture(
     });
   }
 
-  if (!someday) {
-    if (/\bnext\s+week\b/i.test(text)) {
-      scheduledDate = toDateKey(addDays(now, 7));
-      tokens.push({ kind: "date", label: "Next week" });
-      text = text.replace(/\bnext\s+week\b/gi, " ");
-    } else {
-      text = text.replace(
-        /\b(today|tomorrow|tom|(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?)\b/gi,
-        (match, word: string) => {
-          if (scheduledDate) return match;
-          const resolved = resolveDateWord(word, now);
-          if (!resolved) return match;
-          scheduledDate = resolved;
-          const label =
-            word.toLowerCase() === "tom"
-              ? "Tomorrow"
-              : word[0]!.toUpperCase() + word.slice(1).toLowerCase();
-          tokens.push({ kind: "date", label });
-          return " ";
-        },
-      );
-    }
+  if (/\bnext\s+week\b/i.test(text)) {
+    scheduledDate = toDateKey(addDays(now, 7));
+    tokens.push({ kind: "date", label: "Next week" });
+    text = text.replace(/\bnext\s+week\b/gi, " ");
+  } else {
+    text = text.replace(
+      /\b(today|tomorrow|tom|(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?)\b/gi,
+      (match, word: string) => {
+        if (scheduledDate) return match;
+        const resolved = resolveDateWord(word, now);
+        if (!resolved) return match;
+        scheduledDate = resolved;
+        const label =
+          word.toLowerCase() === "tom"
+            ? "Tomorrow"
+            : word[0]!.toUpperCase() + word.slice(1).toLowerCase();
+        tokens.push({ kind: "date", label });
+        return " ";
+      },
+    );
   }
 
-  if (scheduledStartMinutes !== null && !scheduledDate && !someday) {
+  if (scheduledStartMinutes !== null && !scheduledDate) {
     scheduledDate = toDateKey(now);
     tokens.push({ kind: "date", label: "Today" });
   }
@@ -273,10 +236,7 @@ export function parsePersonalCapture(
     scheduledStartMinutes,
     estimatedMinutes,
     priority,
-    tags,
     listId,
-    recurrence,
-    someday,
     important,
     tokens,
   };

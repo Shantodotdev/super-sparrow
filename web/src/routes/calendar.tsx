@@ -1,11 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { CalendarGrid } from "../components/personal/calendar-grid";
 import { PersonalTaskDrawer } from "../components/personal/personal-task-drawer";
 import { useToast } from "../components/toast";
 import { usePersonalStore } from "../lib/personal-store";
-import { issuesQuery } from "../queries/issues";
 import { loadQuery } from "../queries/options";
 import { meQuery, projectsQuery } from "../queries/project";
 
@@ -16,7 +14,6 @@ export const Route = createFileRoute("/calendar")({
       loadQuery(context.queryClient, meQuery),
       loadQuery(context.queryClient, projectsQuery),
     ]);
-    void context.queryClient.prefetchQuery(issuesQuery);
   },
   component: PersonalCalendarPage,
 });
@@ -24,16 +21,9 @@ export const Route = createFileRoute("/calendar")({
 /** Dedicated Calendar view for drag-and-drop time blocking. */
 function PersonalCalendarPage() {
   const { notify } = useToast();
-  const { data: projects = [] } = useQuery(projectsQuery);
-  const { data: sharedIssues = [] } = useQuery(issuesQuery);
   const store = usePersonalStore();
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
-
-  const projectSlugById = useMemo(
-    () => new Map(projects.map((project) => [project.id, project.slug])),
-    [projects],
-  );
 
   const selectedTask = store.tasks.find((task) => task.id === selectedTaskId) ?? null;
 
@@ -74,8 +64,6 @@ function PersonalCalendarPage() {
       <PersonalTaskDrawer
         task={selectedTask}
         lists={store.lists}
-        sharedIssues={sharedIssues}
-        projectSlugById={projectSlugById}
         onClose={() => setSelectedTaskId(null)}
         onUpdate={store.updateTask}
         onDelete={(id) => {

@@ -27,14 +27,6 @@ export const personalPriorityColor: Record<PersonalPriority, string> = {
   low: "text-[#6395ff]",
 };
 
-export const recurrenceLabel: Record<string, string> = {
-  "": "Does not repeat",
-  daily: "Every day",
-  weekdays: "Weekdays",
-  weekly: "Every week",
-  monthly: "Every month",
-};
-
 const priorityWeight: Record<PersonalPriority, number> = {
   urgent: 4,
   high: 3,
@@ -62,24 +54,21 @@ export function matchesPersonalView(
 
   switch (view) {
     case "inbox":
-      return !task.someday && task.listId === "inbox" && !task.scheduledDate && !task.dueDate;
+      return task.listId === "inbox" && !task.scheduledDate && !task.dueDate;
     case "today":
       return (
-        !task.someday &&
-        (task.scheduledDate === todayKey ||
-          task.dueDate === todayKey ||
-          isTaskOverdue(task, todayKey))
+        task.scheduledDate === todayKey ||
+        task.dueDate === todayKey ||
+        isTaskOverdue(task, todayKey)
       );
     case "tomorrow":
-      return !task.someday && (task.scheduledDate === tomorrowKey || task.dueDate === tomorrowKey);
+      return task.scheduledDate === tomorrowKey || task.dueDate === tomorrowKey;
     case "upcoming": {
       const target = task.scheduledDate ?? task.dueDate;
-      return !task.someday && target !== null && target >= todayKey;
+      return target !== null && target >= todayKey;
     }
     case "important":
       return task.important || task.priority === "urgent";
-    case "someday":
-      return task.someday;
     case "all":
       return true;
   }
@@ -97,7 +86,6 @@ export function countPersonalViews(
     tomorrow: open.filter((task) => matchesPersonalView(task, "tomorrow", now)).length,
     upcoming: open.filter((task) => matchesPersonalView(task, "upcoming", now)).length,
     important: open.filter((task) => matchesPersonalView(task, "important", now)).length,
-    someday: open.filter((task) => matchesPersonalView(task, "someday", now)).length,
     all: open.length,
   };
 }
@@ -193,7 +181,7 @@ export function buildDailyPlanProposal({
 
   const candidates = tasks
     .filter((task) => {
-      if (task.completed || task.someday) return false;
+      if (task.completed) return false;
       if (
         !includeAlreadyScheduled &&
         task.scheduledDate === dateKey &&
@@ -264,9 +252,6 @@ export function buildDailyPlanProposal({
     } else if (strategy === "quick-wins" && duration <= 30) {
       reasons.push("quick win early");
     }
-    if (task.linkedRef) {
-      reasons.push(`linked to ${task.linkedRef.key}`);
-    }
 
     changes.push({
       taskId: task.id,
@@ -277,7 +262,6 @@ export function buildDailyPlanProposal({
       toStartMinutes: start,
       durationMinutes: duration,
       reason: reasons.join(" · "),
-      linkedKey: task.linkedRef?.key,
     });
   }
 

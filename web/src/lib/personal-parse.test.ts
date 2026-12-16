@@ -9,9 +9,9 @@ const lists = [
 describe("parsePersonalCapture", () => {
   const fixedNow = new Date(2026, 11, 16, 9, 0, 0);
 
-  test("extracts scheduled date, time, due date, duration, priority, tags, and list", () => {
+  test("extracts scheduled date, time, due date, duration, priority, and list", () => {
     const result = parsePersonalCapture(
-      "Draft OAuth spec tomorrow 2:30pm 1.5h due 2026-12-20 !high #mcp #auth @deep-work",
+      "Draft OAuth spec tomorrow 2:30pm 1.5h due 2026-12-20 !high @deep-work",
       lists,
       fixedNow,
     );
@@ -22,7 +22,6 @@ describe("parsePersonalCapture", () => {
     expect(result.dueDate).toBe("2026-12-20");
     expect(result.estimatedMinutes).toBe(90);
     expect(result.priority).toBe("high");
-    expect(result.tags).toEqual(["mcp", "auth"]);
     expect(result.listId).toBe("deep-work");
   });
 
@@ -44,16 +43,5 @@ describe("parsePersonalCapture", () => {
     expect(result.scheduledStartMinutes).toBe(11 * 60);
     expect(result.priority).toBe("urgent");
     expect(result.important).toBe(true);
-  });
-
-  test("handles recurrence and someday markers", () => {
-    const recurring = parsePersonalCapture("Check CI status weekdays 9am", lists, fixedNow);
-    expect(recurring.recurrence).toBe("weekdays");
-    expect(recurring.scheduledStartMinutes).toBe(9 * 60);
-
-    const someday = parsePersonalCapture("Explore custom themes someday #themes", lists, fixedNow);
-    expect(someday.someday).toBe(true);
-    expect(someday.scheduledDate).toBeNull();
-    expect(someday.tags).toEqual(["themes"]);
   });
 });

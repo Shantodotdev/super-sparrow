@@ -102,15 +102,6 @@ export function PersonalTaskRow({
         >
           {task.title}
         </span>
-
-        {task.linkedRef && (
-          <span
-            title={`Linked to ${task.linkedRef.key}`}
-            className="shrink-0 text-[13px] font-medium text-[#8ba7ff]"
-          >
-            {task.linkedRef.key}
-          </span>
-        )}
       </button>
 
       {/* Hover-only actions stay to the left so persistent items remain flush against the right edge */}

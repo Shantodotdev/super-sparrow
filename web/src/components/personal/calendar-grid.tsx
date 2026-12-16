@@ -75,7 +75,7 @@ export function CalendarGrid({
   const unscheduledTasks = useMemo(() => {
     const q = railFilter.trim().toLowerCase();
     return tasks
-      .filter((task) => !task.completed && !task.someday && task.scheduledStartMinutes === null)
+      .filter((task) => !task.completed && task.scheduledStartMinutes === null)
       .filter((task) => !q || task.title.toLowerCase().includes(q));
   }, [tasks, railFilter]);
 
@@ -265,11 +265,6 @@ export function CalendarGrid({
                                 style={{ backgroundColor: list.color }}
                               />
                               {list.name}
-                            </span>
-                          )}
-                          {task.linkedRef && (
-                            <span className="font-mono text-[12px] text-[#8ba7ff]">
-                              {task.linkedRef.key}
                             </span>
                           )}
                         </div>

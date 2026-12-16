@@ -42,7 +42,6 @@ const viewItems: Array<{ id: PersonalView; label: string; icon: IconName; accent
   { id: "upcoming", label: "Upcoming", icon: "calendar-days", accent: "text-[#4fc3f7]" },
   { id: "inbox", label: "Inbox", icon: "inbox", accent: "text-[#8ba7ff]" },
   { id: "important", label: "Important", icon: "star", accent: "text-[#f5d06f]" },
-  { id: "someday", label: "Someday", icon: "cloud", accent: "text-[#a574ff]" },
   { id: "all", label: "All tasks", icon: "list", accent: "text-[#9ba9be]" },
 ];
 
@@ -55,21 +54,6 @@ const priorityFilterOptions = issuePriorities.map((level) => ({
   iconClassName: issuePriorityColor[level],
   labelClassName: issuePriorityColor[level],
 }));
-
-const teamLinkFilterOptions = [
-  {
-    value: "linked",
-    label: "Linked to team",
-    icon: "link" as const,
-    iconClassName: "text-[#8ba7ff]",
-  },
-  {
-    value: "unlinked",
-    label: "Personal only",
-    icon: "square-check" as const,
-    iconClassName: "text-[#44ce91]",
-  },
-];
 
 function TaskGroup({
   title,
@@ -120,20 +104,17 @@ function TaskGroup({
 function PersonalIssuesPage() {
   const { notify } = useToast();
   const { data: me } = useQuery(meQuery);
-  const { data: projects = [] } = useQuery(projectsQuery);
   const { data: sharedIssues = [] } = useQuery(issuesQuery);
   const store = usePersonalStore();
 
   const [activeView, setActiveView] = useState<PersonalView>("today");
   const [activeListId, setActiveListId] = useState<string | null>(null);
-  const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<string>(all);
   const [scheduleFilter, setScheduleFilter] = useState<"all" | "scheduled" | "unscheduled">("all");
-  const [linkFilter, setLinkFilter] = useState<string>(all);
   const [showCompleted, setShowCompleted] = useState(false);
 
   const [creatingList, setCreatingList] = useState(false);
@@ -144,26 +125,10 @@ function PersonalIssuesPage() {
   const inTodayView = !activeListId && activeView === "today";
   const counts = useMemo(() => countPersonalViews(store.tasks), [store.tasks]);
   const listMap = useMemo(() => new Map(store.lists.map((l) => [l.id, l])), [store.lists]);
-  const projectSlugById = useMemo(
-    () => new Map(projects.map((project) => [project.id, project.slug])),
-    [projects],
-  );
-
   const toggleGroup = (key: string) =>
     setCollapsedGroups((items) =>
       items.includes(key) ? items.filter((item) => item !== key) : [...items, key],
     );
-
-  const allTags = useMemo(() => {
-    const tagCounts = new Map<string, number>();
-    for (const task of store.tasks) {
-      if (task.completed) continue;
-      for (const tag of task.tags) {
-        tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1);
-      }
-    }
-    return [...tagCounts.entries()].sort((a, b) => b[1] - a[1]);
-  }, [store.tasks]);
 
   const assignedSharedIssues = useMemo(
     () =>
@@ -176,10 +141,7 @@ function PersonalIssuesPage() {
     [sharedIssues, me?.id],
   );
 
-  const linkedIssueKeys = useMemo(
-    () => new Set(store.tasks.map((task) => task.linkedRef?.key).filter(Boolean)),
-    [store.tasks],
-  );
+  const taskTitles = useMemo(() => new Set(store.tasks.map((task) => task.title)), [store.tasks]);
 
   const filteredTasks = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -189,35 +151,17 @@ function PersonalIssuesPage() {
       } else if (!matchesPersonalView(task, activeView)) {
         return false;
       }
-      if (activeTag && !task.tags.includes(activeTag)) return false;
       if (priorityFilter !== all && task.priority !== (priorityFilter as PersonalPriority)) {
         return false;
       }
       if (scheduleFilter === "scheduled" && !task.scheduledDate) return false;
       if (scheduleFilter === "unscheduled" && task.scheduledDate) return false;
-      if (linkFilter === "linked" && !task.linkedRef) return false;
-      if (linkFilter === "unlinked" && task.linkedRef) return false;
-      if (
-        q &&
-        !task.title.toLowerCase().includes(q) &&
-        !task.notes.toLowerCase().includes(q) &&
-        !task.tags.some((t) => t.includes(q)) &&
-        !(task.linkedRef?.key.toLowerCase().includes(q) ?? false)
-      ) {
+      if (q && !task.title.toLowerCase().includes(q) && !task.notes.toLowerCase().includes(q)) {
         return false;
       }
       return true;
     });
-  }, [
-    store.tasks,
-    activeListId,
-    activeView,
-    activeTag,
-    priorityFilter,
-    scheduleFilter,
-    linkFilter,
-    searchQuery,
-  ]);
+  }, [store.tasks, activeListId, activeView, priorityFilter, scheduleFilter, searchQuery]);
 
   const openTasks = filteredTasks.filter((task) => !task.completed);
   const completedTasks = filteredTasks.filter((task) => task.completed);
@@ -249,25 +193,19 @@ function PersonalIssuesPage() {
     setNewListName("");
     setCreatingList(false);
     setActiveListId(created.id);
-    setActiveTag(null);
   };
 
-  const handleAddLinkedIssueTask = (issue: Issue) => {
+  const sharedIssueTaskTitle = (issue: Issue) => `Work on ${issue.key}: ${issue.title}`;
+
+  const handleAddSharedIssueTask = (issue: Issue) => {
     store.addTask({
-      title: `Work on ${issue.key}: ${issue.title}`,
+      title: sharedIssueTaskTitle(issue),
       scheduledDate: todayKey,
       estimatedMinutes: 45,
       priority: issue.priority ?? "",
       listId: "engineering",
-      linkedRef: {
-        kind: "issue",
-        key: issue.key,
-        title: issue.title,
-        projectSlug: projectSlugById.get(issue.project_id),
-        status: issue.status,
-      },
     });
-    notify(`Added task linked to ${issue.key}`);
+    notify(`Added task for ${issue.key}`);
   };
 
   return (
@@ -389,42 +327,6 @@ function PersonalIssuesPage() {
               })}
             </div>
           </div>
-
-          {allTags.length > 0 && (
-            <div className="max-[860px]:hidden">
-              <div className="mb-2 flex items-center justify-between px-3 text-[13px] font-medium text-[#8290a5]">
-                <span>Tags</span>
-                {activeTag && (
-                  <button
-                    type="button"
-                    onClick={() => setActiveTag(null)}
-                    className="border-0 bg-transparent text-[12px] text-[#8ba7ff] hover:text-white"
-                  >
-                    Clear
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-1.5 px-2.5">
-                {allTags.map(([tag, count]) => {
-                  const active = activeTag === tag;
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => setActiveTag(active ? null : tag)}
-                      className={`rounded-full border px-2.5 py-0.5 text-[13px] transition-colors ${
-                        active
-                          ? "border-[#6b52a8] bg-[#241b3b] text-[#d6c2ff]"
-                          : "border-[#252a34] bg-[#12151c] text-[#9aa8bd] hover:border-[#394152]"
-                      }`}
-                    >
-                      #{tag} <span className="opacity-65">{count}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
       </aside>
 
@@ -433,15 +335,6 @@ function PersonalIssuesPage() {
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-[#1b2029] px-[26px] py-5 max-[700px]:px-4">
           <div className="flex flex-wrap items-center gap-3">
             <h1>{headerTitle}</h1>
-            {activeTag && (
-              <button
-                type="button"
-                onClick={() => setActiveTag(null)}
-                className="inline-flex items-center gap-1 rounded-full border border-[#4c3978] bg-[#1e1730] px-3 py-0.5 text-[13px] font-medium text-[#cbb2ff]"
-              >
-                #{activeTag} ×
-              </button>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -487,8 +380,6 @@ function PersonalIssuesPage() {
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-[26px] py-5 max-[700px]:px-4">
           <PersonalCapture
             lists={store.lists}
-            sharedIssues={sharedIssues}
-            projectSlugById={projectSlugById}
             activeView={activeView}
             activeListId={activeListId}
             onAdd={(input) => {
@@ -515,13 +406,6 @@ function PersonalIssuesPage() {
               value={priorityFilter}
               onChange={setPriorityFilter}
               options={priorityFilterOptions}
-            />
-
-            <Filter
-              name="Link"
-              value={linkFilter}
-              onChange={setLinkFilter}
-              options={teamLinkFilterOptions}
             />
 
             <div
@@ -710,7 +594,7 @@ function PersonalIssuesPage() {
               </div>
               <div>
                 {assignedSharedIssues.slice(0, 5).map((issue) => {
-                  const alreadyLinked = linkedIssueKeys.has(issue.key);
+                  const added = taskTitles.has(sharedIssueTaskTitle(issue));
                   return (
                     <div
                       key={issue.id}
@@ -722,14 +606,14 @@ function PersonalIssuesPage() {
                         </span>
                         <span className="truncate text-[15px] text-[#eef0f5]">{issue.title}</span>
                       </div>
-                      {alreadyLinked ? (
+                      {added ? (
                         <span className="shrink-0 text-[13px] font-medium text-[#44ce91]">
-                          Linked
+                          Added
                         </span>
                       ) : (
                         <button
                           type="button"
-                          onClick={() => handleAddLinkedIssueTask(issue)}
+                          onClick={() => handleAddSharedIssueTask(issue)}
                           className="shrink-0 rounded-full border border-[#2d3d64] bg-[#131d35] px-3 py-1 text-[13px] font-medium text-[#9cb8ff] hover:bg-[#1b294a]"
                         >
                           + Add to today
@@ -747,8 +631,6 @@ function PersonalIssuesPage() {
       <PersonalTaskDrawer
         task={selectedTask}
         lists={store.lists}
-        sharedIssues={sharedIssues}
-        projectSlugById={projectSlugById}
         onClose={() => setSelectedTaskId(null)}
         onUpdate={store.updateTask}
         onDelete={(id) => {

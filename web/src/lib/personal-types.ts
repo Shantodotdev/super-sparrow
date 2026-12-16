@@ -1,23 +1,11 @@
-export type PersonalView =
-  "inbox" | "today" | "tomorrow" | "upcoming" | "important" | "someday" | "all";
+export type PersonalView = "inbox" | "today" | "tomorrow" | "upcoming" | "important" | "all";
 
 export type PersonalPriority = "" | "urgent" | "high" | "medium" | "low";
-
-export type RecurrenceRule = "" | "daily" | "weekdays" | "weekly" | "monthly";
 
 export type PersonalSubtask = {
   id: string;
   title: string;
   done: boolean;
-};
-
-/** Read-only reference to a team issue or pull request; personal scheduling never mutates it. */
-export type LinkedSharedRef = {
-  kind: "issue" | "pr";
-  key: string;
-  title: string;
-  projectSlug?: string;
-  status?: string;
 };
 
 export type PersonalList = {
@@ -33,10 +21,8 @@ export type PersonalTask = {
   completed: boolean;
   completedAt: string | null;
   important: boolean;
-  someday: boolean;
   priority: PersonalPriority;
   listId: string;
-  tags: string[];
   /** Deadline date (YYYY-MM-DD), kept strictly distinct from scheduled time blocks. */
   dueDate: string | null;
   /** Calendar time-block date (YYYY-MM-DD). */
@@ -44,11 +30,7 @@ export type PersonalTask = {
   /** Minutes from midnight (e.g. 540 = 09:00) for the scheduled calendar block. */
   scheduledStartMinutes: number | null;
   estimatedMinutes: number;
-  recurrence: RecurrenceRule;
-  /** Local reminder time in HH:MM (24h) format. */
-  reminderTime: string | null;
   subtasks: PersonalSubtask[];
-  linkedRef: LinkedSharedRef | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -73,7 +55,6 @@ export type PlanProposalChange = {
   toStartMinutes: number;
   durationMinutes: number;
   reason: string;
-  linkedKey?: string;
 };
 
 export type InboxItemKind =
