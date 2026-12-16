@@ -40,15 +40,6 @@ const tokenTone: Record<string, string> = {
   flag: "border-[#5e4d20] bg-[#261f0d] text-[#f5d06f]",
 };
 
-const durationOptions = [
-  { value: "15", label: "15m" },
-  { value: "30", label: "30m" },
-  { value: "45", label: "45m" },
-  { value: "60", label: "1h" },
-  { value: "90", label: "1h 30m" },
-  { value: "120", label: "2h" },
-];
-
 /** Natural-language quick capture bar using shared Select and Input components. */
 export function PersonalCapture({
   lists,
@@ -63,7 +54,6 @@ export function PersonalCapture({
   const [manualPriority, setManualPriority] = useState<PersonalPriority>("");
   const [manualListId, setManualListId] = useState<string>("");
   const [manualDueDate, setManualDueDate] = useState<string>("");
-  const [manualDuration, setManualDuration] = useState<number>(30);
   const [linkedIssueKey, setLinkedIssueKey] = useState<string>("");
 
   const parsed = useMemo(() => parsePersonalCapture(text, lists), [text, lists]);
@@ -141,7 +131,7 @@ export function PersonalCapture({
       dueDate: parsed.dueDate ?? (manualDueDate || null),
       scheduledDate: parsed.someday ? null : defaultScheduledDate,
       scheduledStartMinutes: parsed.someday ? null : parsed.scheduledStartMinutes,
-      estimatedMinutes: parsed.estimatedMinutes ?? manualDuration,
+      estimatedMinutes: parsed.estimatedMinutes ?? 30,
       priority: parsed.priority || manualPriority,
       tags: parsed.tags,
       listId: parsed.listId ?? (manualListId || activeListId || "inbox"),
@@ -170,7 +160,7 @@ export function PersonalCapture({
           type="text"
           value={text}
           onChange={(event) => setText(event.target.value)}
-          placeholder='Add a personal task… e.g. "Draft OAuth spec today 2pm 1h due fri !high #mcp"'
+          placeholder='Add a personal task… e.g. "Draft OAuth spec due fri !high #mcp"'
           aria-label="Quick capture personal task"
           className="h-10 w-full border-0 bg-transparent px-1 text-[15px] text-[#edf0f6] placeholder:text-[#6f7e94] focus:outline-none focus-visible:outline-none"
         />
@@ -214,7 +204,7 @@ export function PersonalCapture({
       )}
 
       {showOptions && (
-        <div className="mt-3 grid grid-cols-5 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[1020px]:grid-cols-2 max-[700px]:pl-0">
+        <div className="mt-3 grid grid-cols-4 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[1020px]:grid-cols-2 max-[700px]:pl-0">
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">List</span>
             <Select
@@ -247,16 +237,6 @@ export function PersonalCapture({
           </div>
 
           <div className="grid gap-1.5">
-            <span className="text-[13px] font-medium text-[#8290a5]">Estimate</span>
-            <Select
-              label="Estimated duration"
-              value={String(manualDuration)}
-              onChange={(value) => setManualDuration(Number(value))}
-              options={durationOptions}
-            />
-          </div>
-
-          <div className="grid gap-1.5 max-[1020px]:col-span-2">
             <span className="text-[13px] font-medium text-[#8290a5]">Link shared issue</span>
             <Select
               label="Link shared issue"

@@ -52,6 +52,38 @@
     transform: translateY(-4px) scale(0.98);
   }
 }
+@keyframes drawer-backdrop-in {
+  from {
+    background-color: transparent;
+  }
+  to {
+    background-color: #0006;
+  }
+}
+@keyframes drawer-backdrop-out {
+  from {
+    background-color: #0006;
+  }
+  to {
+    background-color: transparent;
+  }
+}
+@keyframes drawer-slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes drawer-slide-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(issue-view-content),
   ::view-transition-old(issue-view-content),

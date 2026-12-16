@@ -18,7 +18,8 @@ type ModalProps = {
   variant?: "dialog" | "drawer";
 };
 
-const exitDuration = 210;
+const dialogExitDuration = 210;
+const drawerExitDuration = 260;
 
 /** Presents an animated dialog or side drawer and restores focus when it closes. */
 export function Modal({
@@ -50,6 +51,7 @@ export function Modal({
       dialog.current?.focus({ preventScroll: true });
       dialog.current?.blur();
     }
+    const exitDuration = variant === "drawer" ? drawerExitDuration : dialogExitDuration;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const timer = window.setTimeout(
       () => {
@@ -60,7 +62,7 @@ export function Modal({
       reducedMotion ? 0 : exitDuration,
     );
     return () => window.clearTimeout(timer);
-  }, [open, present]);
+  }, [open, present, variant]);
 
   useEffect(() => {
     if (!open || !present) return;
@@ -105,7 +107,7 @@ export function Modal({
     <div
       className={`${
         variant === "drawer"
-          ? "fixed inset-0 z-10 flex justify-end bg-[#0006] [transition:background-color_180ms_ease] motion-reduce:[transition:none] motion-reduce:[&_.modal-surface]:[transition:none] starting:[&.is-entering]:bg-transparent starting:[&.is-entering_.modal-surface]:translate-x-full [&.is-exiting]:pointer-events-none [&.is-exiting]:bg-transparent [&.is-exiting_.modal-surface]:translate-x-full"
+          ? "fixed inset-0 z-10 flex justify-end bg-[#0006] [&.is-entering]:animate-[drawer-backdrop-in_280ms_ease-out_both] motion-reduce:[&.is-entering]:animate-none [&.is-exiting]:pointer-events-none [&.is-exiting]:animate-[drawer-backdrop-out_250ms_ease-in_forwards] motion-reduce:[&.is-exiting]:animate-none"
           : "fixed inset-0 z-10 flex items-start justify-center bg-[#0009] px-[20px] pt-[12vh] pb-[20px] [transition:background-color_180ms_cubic-bezier(0.4,0,0.6,1)] motion-reduce:[transition:none] motion-reduce:[&_.modal-surface]:[transition:none] starting:[&.is-entering]:bg-transparent starting:[&.is-entering_.modal-surface]:transform-[scale(0.9)] starting:[&.is-entering_.modal-surface]:opacity-0 [&.is-exiting]:pointer-events-none [&.is-exiting]:bg-transparent [&.is-exiting_.modal-surface]:transform-[scale(0.9)] [&.is-exiting_.modal-surface]:opacity-0"
       } ${open ? "is-entering" : "is-exiting"} ${overlayClassName}`}
       onMouseDown={(event) => {
@@ -116,7 +118,7 @@ export function Modal({
         ref={dialog}
         className={`modal-surface ${
           variant === "drawer"
-            ? "translate-x-0 outline-none [transition:translate_210ms_cubic-bezier(0.2,0.8,0.2,1)]"
+            ? "outline-none in-[.is-entering]:animate-[drawer-slide-in_300ms_cubic-bezier(0.22,1,0.36,1)_both] in-[.is-exiting]:animate-[drawer-slide-out_250ms_cubic-bezier(0.4,0,1,1)_forwards] motion-reduce:in-[.is-entering]:animate-none motion-reduce:in-[.is-exiting]:animate-none"
             : "transform-[scale(1)] opacity-100 outline-none [transition:opacity_210ms_cubic-bezier(0.4,0,0.6,1),transform_210ms_cubic-bezier(0.4,0,0.6,1)]"
         } ${className}`}
         role="dialog"

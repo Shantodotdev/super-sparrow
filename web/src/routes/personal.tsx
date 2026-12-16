@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { all, Filter } from "../components/filter";
 import { Icon, type IconName } from "../components/icon";
 import { Input } from "../components/input";
@@ -71,7 +71,52 @@ const teamLinkFilterOptions = [
   },
 ];
 
-/** Owner-scoped Personal Issues workspace reusing Issues page controls and typography. */
+function TaskGroup({
+  title,
+  count,
+  icon,
+  iconClassName,
+  bgClassName,
+  collapsed,
+  onToggle,
+  action,
+  children,
+}: {
+  title: string;
+  count: number;
+  icon: IconName;
+  iconClassName: string;
+  bgClassName: string;
+  collapsed: boolean;
+  onToggle: () => void;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section>
+      <div className={`flex w-full items-center rounded-[8px] ${bgClassName}`}>
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          onClick={onToggle}
+          className="group/toggle flex min-w-0 flex-1 items-center gap-[10px] rounded-[8px] border-0 bg-transparent px-[12px] py-[8px] text-left"
+        >
+          <Icon
+            name="chevron-down"
+            className="transition-transform duration-180 ease-[ease] group-aria-[expanded=false]/toggle:-rotate-90 motion-reduce:transition-none"
+          />
+          <Icon name={icon} className={`text-[17px] ${iconClassName}`} />
+          <strong>{title}</strong>
+          <span className="text-[13px] font-medium text-[#9ba9bc]">{count}</span>
+        </button>
+        {action && <div className="pr-[8px]">{action}</div>}
+      </div>
+      {!collapsed && <div className="mt-1">{children}</div>}
+    </section>
+  );
+}
+
+/** Owner-scoped Personal Issues workspace reusing Issues list layout and controls. */
 function PersonalIssuesPage() {
   const { notify } = useToast();
   const { data: me } = useQuery(meQuery);
@@ -83,6 +128,7 @@ function PersonalIssuesPage() {
   const [activeListId, setActiveListId] = useState<string | null>(null);
   const [activeTag, setActiveTag] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [priorityFilter, setPriorityFilter] = useState<string>(all);
@@ -95,12 +141,18 @@ function PersonalIssuesPage() {
   const [newListColor, setNewListColor] = useState(listColors[0]!);
 
   const todayKey = toDateKey(new Date());
+  const inTodayView = !activeListId && activeView === "today";
   const counts = useMemo(() => countPersonalViews(store.tasks), [store.tasks]);
   const listMap = useMemo(() => new Map(store.lists.map((l) => [l.id, l])), [store.lists]);
   const projectSlugById = useMemo(
     () => new Map(projects.map((project) => [project.id, project.slug])),
     [projects],
   );
+
+  const toggleGroup = (key: string) =>
+    setCollapsedGroups((items) =>
+      items.includes(key) ? items.filter((item) => item !== key) : [...items, key],
+    );
 
   const allTags = useMemo(() => {
     const tagCounts = new Map<string, number>();
@@ -511,68 +563,70 @@ function PersonalIssuesPage() {
             </button>
           </div>
 
-          {overdueOpen.length > 0 && !activeListId && activeView === "today" && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#542c33] bg-[#211216] px-4 py-3">
-              <div className="flex items-center gap-2.5 text-[14px] text-[#f6b1b8]">
-                <Icon name="clock" className="size-4 shrink-0" />
-                <span>
-                  <strong>{overdueOpen.length}</strong> overdue{" "}
-                  {overdueOpen.length === 1 ? "task" : "tasks"}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  const moved = store.moveUnfinishedToToday();
-                  if (moved > 0) notify(`Moved ${moved} overdue tasks to Today.`);
-                }}
-                className="rounded-full border border-[#6e3a43] bg-[#361a20] px-3.5 py-1.5 text-[13px] font-medium text-[#ffd3d7] transition-colors hover:bg-[#49232b]"
-              >
-                Move to Today
-              </button>
-            </div>
-          )}
-
           {openTasks.length === 0 && (!showCompleted || completedTasks.length === 0) ? (
             <div className="grid justify-items-center gap-2.5 rounded-xl border border-dashed border-[#2a303a] bg-[#0c0e12] px-6 py-14 text-center">
               <Icon name="square-check" className="size-8 text-[#6e7d92]" />
               <h2 className="text-[16px] font-semibold text-[#edf0f6]">Nothing here yet</h2>
             </div>
           ) : !activeListId && activeView === "upcoming" ? (
-            <div className="space-y-5">
+            <div className="space-y-3">
               {upcomingGroups.map(([dateKey, groupTasks]) => (
-                <section key={dateKey} className="space-y-2.5">
-                  <h2 className="text-[14px] font-semibold text-[#d2dbe8]">
-                    {dateKey === todayKey ? "Today" : format(parseISO(dateKey), "EEEE, MMM d")}{" "}
-                    <span className="font-medium text-[#8290a5]">{groupTasks.length}</span>
-                  </h2>
+                <TaskGroup
+                  key={dateKey}
+                  title={dateKey === todayKey ? "Today" : format(parseISO(dateKey), "EEEE, MMM d")}
+                  count={groupTasks.length}
+                  icon="calendar-days"
+                  iconClassName="text-[#4fc3f7]"
+                  bgClassName="bg-[#1c2736]"
+                  collapsed={collapsedGroups.includes(`date-${dateKey}`)}
+                  onToggle={() => toggleGroup(`date-${dateKey}`)}
+                >
                   {groupTasks.map((task) => (
                     <PersonalTaskRow
                       key={task.id}
                       task={task}
                       list={listMap.get(task.listId)}
                       selected={selectedTaskId === task.id}
+                      hideTodayLabel={dateKey === todayKey}
                       onSelect={() => setSelectedTaskId(task.id)}
                       onToggleComplete={() => store.toggleComplete(task.id)}
                       onToggleImportant={() => store.toggleImportant(task.id)}
                     />
                   ))}
-                </section>
+                </TaskGroup>
               ))}
             </div>
           ) : (
-            <div className="space-y-5">
+            <div className="space-y-3">
               {overdueOpen.length > 0 && (
-                <section className="space-y-2.5">
-                  <h2 className="text-[14px] font-semibold text-[#f39aa3]">
-                    Overdue <span className="font-medium opacity-80">{overdueOpen.length}</span>
-                  </h2>
+                <TaskGroup
+                  title="Overdue"
+                  count={overdueOpen.length}
+                  icon="clock"
+                  iconClassName="text-[#f38b8b]"
+                  bgClassName="bg-[#2c1c21]"
+                  collapsed={collapsedGroups.includes("overdue")}
+                  onToggle={() => toggleGroup("overdue")}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const moved = store.moveUnfinishedToToday();
+                        if (moved > 0) notify(`Moved ${moved} overdue tasks to Today.`);
+                      }}
+                      className="rounded-full border border-[#6e3a43] bg-[#361a20] px-3 py-1 text-[12px] font-medium text-[#ffd3d7] transition-colors hover:bg-[#49232b]"
+                    >
+                      Move to Today
+                    </button>
+                  }
+                >
                   {overdueOpen.map((task) => (
                     <PersonalTaskRow
                       key={task.id}
                       task={task}
                       list={listMap.get(task.listId)}
                       selected={selectedTaskId === task.id}
+                      hideTodayLabel={inTodayView}
                       onSelect={() => setSelectedTaskId(task.id)}
                       onToggleComplete={() => store.toggleComplete(task.id)}
                       onToggleImportant={() => store.toggleImportant(task.id)}
@@ -582,61 +636,71 @@ function PersonalIssuesPage() {
                       }}
                     />
                   ))}
-                </section>
+                </TaskGroup>
               )}
 
               {nonOverdueOpen.length > 0 && (
-                <section className="space-y-2.5">
-                  {overdueOpen.length > 0 && (
-                    <h2 className="text-[14px] font-semibold text-[#d2dbe8]">
-                      Active{" "}
-                      <span className="font-medium text-[#8290a5]">{nonOverdueOpen.length}</span>
-                    </h2>
-                  )}
+                <TaskGroup
+                  title={activeList ? activeList.name : "Active"}
+                  count={nonOverdueOpen.length}
+                  icon="circle-dot"
+                  iconClassName="text-[#4c7aff]"
+                  bgClassName="bg-[#1c2736]"
+                  collapsed={collapsedGroups.includes("active")}
+                  onToggle={() => toggleGroup("active")}
+                >
                   {nonOverdueOpen.map((task) => (
                     <PersonalTaskRow
                       key={task.id}
                       task={task}
                       list={listMap.get(task.listId)}
                       selected={selectedTaskId === task.id}
+                      hideTodayLabel={inTodayView}
                       onSelect={() => setSelectedTaskId(task.id)}
                       onToggleComplete={() => store.toggleComplete(task.id)}
                       onToggleImportant={() => store.toggleImportant(task.id)}
                     />
                   ))}
-                </section>
+                </TaskGroup>
               )}
             </div>
           )}
 
           {showCompleted && completedTasks.length > 0 && (
-            <section className="space-y-2.5 pt-2">
-              <h2 className="text-[14px] font-semibold text-[#8290a5]">
-                Completed <span className="font-medium opacity-80">{completedTasks.length}</span>
-              </h2>
+            <TaskGroup
+              title="Completed"
+              count={completedTasks.length}
+              icon="circle-check"
+              iconClassName="text-[#44ce91]"
+              bgClassName="bg-[#23302a]"
+              collapsed={collapsedGroups.includes("completed")}
+              onToggle={() => toggleGroup("completed")}
+            >
               {completedTasks.map((task) => (
                 <PersonalTaskRow
                   key={task.id}
                   task={task}
                   list={listMap.get(task.listId)}
                   selected={selectedTaskId === task.id}
+                  hideTodayLabel={inTodayView}
                   onSelect={() => setSelectedTaskId(task.id)}
                   onToggleComplete={() => store.toggleComplete(task.id)}
                   onToggleImportant={() => store.toggleImportant(task.id)}
                 />
               ))}
-            </section>
+            </TaskGroup>
           )}
 
-          {assignedSharedIssues.length > 0 && !activeListId && activeView === "today" && (
-            <section className="rounded-xl border border-[#202631] bg-[#0c0f14] p-4">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-[15px] font-semibold text-[#dce4f2]">
-                  Assigned team issues{" "}
-                  <span className="text-[13px] font-medium text-[#8290a5]">
+          {assignedSharedIssues.length > 0 && inTodayView && (
+            <section className="pt-2">
+              <div className="mb-1 flex items-center justify-between rounded-[8px] bg-[#27292c] px-[12px] py-[8px]">
+                <div className="flex items-center gap-[10px]">
+                  <Icon name="circle-user-round" className="text-[17px] text-[#8ba7ff]" />
+                  <strong>Assigned team issues</strong>
+                  <span className="text-[13px] font-medium text-[#9ba9bc]">
                     {assignedSharedIssues.length}
                   </span>
-                </h2>
+                </div>
                 <Link
                   to="/issues"
                   className="text-[13px] font-medium text-[#8ba7ff] hover:text-[#bfd0ff]"
@@ -644,20 +708,22 @@ function PersonalIssuesPage() {
                   Open My issues →
                 </Link>
               </div>
-              <div className="grid gap-2">
+              <div>
                 {assignedSharedIssues.slice(0, 5).map((issue) => {
                   const alreadyLinked = linkedIssueKeys.has(issue.key);
                   return (
                     <div
                       key={issue.id}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-[#1d222c] bg-[#101319] px-3.5 py-2.5"
+                      className="flex min-h-[45px] items-center justify-between gap-3 rounded-[10px] px-[12px] py-[6px] transition-[background-color] duration-160 hover:bg-[#18191a]"
                     >
-                      <div className="min-w-0">
-                        <span className="mr-2.5 text-[14px] text-[#aebed4]">{issue.key}</span>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="w-[72px] shrink-0 text-[14px] text-[#aebed4]">
+                          {issue.key}
+                        </span>
                         <span className="truncate text-[15px] text-[#eef0f5]">{issue.title}</span>
                       </div>
                       {alreadyLinked ? (
-                        <span className="shrink-0 rounded-full border border-[#22503e] bg-[#11261e] px-3 py-0.5 text-[13px] font-medium text-[#6ce0ad]">
+                        <span className="shrink-0 text-[13px] font-medium text-[#44ce91]">
                           Linked
                         </span>
                       ) : (
