@@ -52,13 +52,6 @@ function PersonalCalendarPage() {
           });
           setSelectedTaskId(created.id);
         }}
-        canUndo={store.canUndo}
-        canRedo={store.canRedo}
-        onUndo={() => {
-          store.undo();
-          notify("Undid calendar change");
-        }}
-        onRedo={store.redo}
       />
 
       <PersonalTaskDrawer

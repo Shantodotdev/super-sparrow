@@ -27,10 +27,6 @@ type CalendarGridProps = {
   ) => void;
   onUnscheduleTask: (taskId: string) => void;
   onQuickCreateAtSlot: (date: string, startMinutes: number, title: string) => void;
-  canUndo: boolean;
-  canRedo: boolean;
-  onUndo: () => void;
-  onRedo: () => void;
 };
 
 type Slot = { dateKey: string; minutes: number };
@@ -79,10 +75,6 @@ export function CalendarGrid({
   onScheduleTask,
   onUnscheduleTask,
   onQuickCreateAtSlot,
-  canUndo,
-  canRedo,
-  onUndo,
-  onRedo,
 }: CalendarGridProps) {
   const [mode, setMode] = useState<CalendarMode>("week");
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
@@ -176,31 +168,6 @@ export function CalendarGrid({
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          {(canUndo || canRedo) && (
-            <div className={toolbarGroup}>
-              <button
-                type="button"
-                disabled={!canUndo}
-                onClick={onUndo}
-                title="Undo"
-                aria-label="Undo last schedule change"
-                className={toolbarIconButton}
-              >
-                <Icon name="undo-2" className="size-4!" />
-              </button>
-              <button
-                type="button"
-                disabled={!canRedo}
-                onClick={onRedo}
-                title="Redo"
-                aria-label="Redo schedule change"
-                className={toolbarIconButton}
-              >
-                <Icon name="redo-2" className="size-4!" />
-              </button>
-            </div>
-          )}
-
           <div className={toolbarGroup}>
             <button
               type="button"
