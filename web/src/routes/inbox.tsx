@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
+import { all, Filter } from "../components/filter";
 import { Icon, type IconName } from "../components/icon";
 import { PageHeader } from "../components/page-header";
 import { useToast } from "../components/toast";
@@ -30,11 +31,11 @@ function ActionableInboxPage() {
   const navigate = useNavigate();
   const { notify } = useToast();
   const [tab, setTab] = useState<InboxTab>("active");
-  const [kindFilter, setKindFilter] = useState<InboxItemKind | "all">("all");
+  const [kindFilter, setKindFilter] = useState<string>(all);
 
   const filtered = useMemo(() => {
     return store.inbox.filter((item) => {
-      if (kindFilter !== "all" && item.kind !== kindFilter) return false;
+      if (kindFilter !== all && item.kind !== (kindFilter as InboxItemKind)) return false;
       if (tab === "active") return !item.resolved && !item.snoozedUntil;
       if (tab === "unread") return !item.resolved && !item.snoozedUntil && !item.read;
       if (tab === "snoozed") return !item.resolved && item.snoozedUntil !== null;
@@ -88,8 +89,12 @@ function ActionableInboxPage() {
 
       <div className="space-y-4 px-[26px] pt-5 pb-10 max-[700px]:px-4">
         {/* Tabs and category filter */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1d222c] pb-3">
-          <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-1">
+          <div
+            role="group"
+            aria-label="Inbox view"
+            className="inline-flex flex-wrap gap-[4px] rounded-full border border-[#292e38] bg-[#0d0f12] p-[5px]"
+          >
             {(
               [
                 { id: "active", label: "Active", count: counts.active },
@@ -101,12 +106,9 @@ function ActionableInboxPage() {
               <button
                 key={entry.id}
                 type="button"
+                aria-pressed={tab === entry.id}
                 onClick={() => setTab(entry.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[14px] font-medium transition-colors ${
-                  tab === entry.id
-                    ? "border-[#3c569c] bg-[#15213d] text-[#edf0f6]"
-                    : "border-transparent bg-transparent text-[#8f9eb3] hover:bg-[#141820] hover:text-[#dce4f2]"
-                }`}
+                className="inline-flex items-center gap-2 rounded-full border-0 bg-transparent px-5 py-[8px] text-[15px] font-[550] text-[#9eabbd] hover:text-[#e4eaf4] aria-pressed:bg-[#20252d] aria-pressed:text-[#f5f6fa]"
               >
                 {entry.label}
                 <span className="text-[13px] tabular-nums opacity-75">{entry.count}</span>
@@ -114,19 +116,17 @@ function ActionableInboxPage() {
             ))}
           </div>
 
-          <select
-            aria-label="Filter inbox category"
+          <Filter
+            name="Type"
             value={kindFilter}
-            onChange={(event) => setKindFilter(event.target.value as InboxItemKind | "all")}
-            className="h-9 w-auto rounded-full border border-[#252b36] bg-[#101318] px-3.5 text-[14px] text-[#c5cfdd]"
-          >
-            <option value="all">All types</option>
-            {(Object.keys(kindMeta) as InboxItemKind[]).map((kind) => (
-              <option key={kind} value={kind}>
-                {kindMeta[kind].label}
-              </option>
-            ))}
-          </select>
+            onChange={setKindFilter}
+            options={(Object.keys(kindMeta) as InboxItemKind[]).map((kind) => ({
+              value: kind,
+              label: kindMeta[kind].label,
+              icon: kindMeta[kind].icon,
+              iconClassName: kindMeta[kind].accent,
+            }))}
+          />
         </div>
 
         {/* Inbox items */}

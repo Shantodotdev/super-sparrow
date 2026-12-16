@@ -23,11 +23,21 @@
 @keyframes select-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(var(--menu-offset-y, -6px)) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes select-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(var(--menu-offset-y, -4px)) scale(0.97);
   }
 }
 @keyframes menu-in {

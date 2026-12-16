@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from "react";
-import { formatMinutes } from "../../lib/personal-parse";
+import { useMemo, useState, type FormEvent } from "react";
 import {
-  personalPriorities,
-  personalPriorityLabel,
-  recurrenceLabel,
-} from "../../lib/personal-planner";
+  issuePriorities,
+  issuePriorityColor,
+  issuePriorityIcon,
+  issuePriorityLabel,
+} from "../../lib/issue-status";
+import { formatMinutes } from "../../lib/personal-parse";
+import { recurrenceLabel } from "../../lib/personal-planner";
 import type {
   LinkedSharedRef,
   PersonalList,
@@ -14,7 +16,9 @@ import type {
 } from "../../lib/personal-types";
 import type { Issue } from "../../lib/types";
 import { Icon } from "../icon";
+import { Input, Textarea } from "../input";
 import { Modal } from "../modal";
+import { Select } from "../select";
 
 type PersonalTaskDrawerProps = {
   task: PersonalTask | null;
@@ -34,7 +38,23 @@ type PersonalTaskDrawerProps = {
   onConvertToTeamIssue: (task: PersonalTask) => void;
 };
 
-const durationOptions = [15, 30, 45, 60, 90, 120, 180];
+const durationOptions = [15, 30, 45, 60, 90, 120, 180].map((mins) => ({
+  value: String(mins),
+  label: mins < 60 ? `${mins}m` : `${mins / 60}h`,
+}));
+
+const recurrenceOptions = Object.entries(recurrenceLabel).map(([value, label]) => ({
+  value,
+  label,
+}));
+
+const priorityOptions = (["", ...issuePriorities] as PersonalPriority[]).map((level) => ({
+  value: level,
+  label: issuePriorityLabel[level],
+  icon: issuePriorityIcon[level],
+  iconClassName: issuePriorityColor[level],
+  labelClassName: level ? issuePriorityColor[level] : undefined,
+}));
 
 function timeStringToMinutes(value: string): number | null {
   if (!value) return null;
@@ -50,7 +70,7 @@ function timeStringToMinutes(value: string): number | null {
   return hours * 60 + minutes;
 }
 
-/** Slide-over detail drawer for editing personal task scheduling, deadlines, subtasks, and links. */
+/** Slide-over detail drawer reusing shared Select, Input, Textarea, and Modal components. */
 export function PersonalTaskDrawer({
   task,
   lists,
@@ -66,6 +86,35 @@ export function PersonalTaskDrawer({
 }: PersonalTaskDrawerProps) {
   const [subtaskTitle, setSubtaskTitle] = useState("");
   const [tagInput, setTagInput] = useState("");
+
+  const listOptions = useMemo(
+    () => [
+      { value: "inbox", label: "Inbox", icon: "inbox" as const, iconClassName: "text-[#8ba7ff]" },
+      ...lists.map((list) => ({
+        value: list.id,
+        label: list.name,
+        leading: (
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: list.color }}
+          />
+        ),
+      })),
+    ],
+    [lists],
+  );
+
+  const issueOptions = useMemo(
+    () => [
+      { value: "", label: "None" },
+      ...sharedIssues.slice(0, 50).map((issue) => ({
+        value: issue.key,
+        label: `${issue.key} · ${issue.title}`,
+      })),
+    ],
+    [sharedIssues],
+  );
 
   if (!task) {
     return (
@@ -151,20 +200,20 @@ export function PersonalTaskDrawer({
 
       <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
         <div className="space-y-3">
-          <input
+          <Input
             type="text"
             aria-label="Task title"
             value={task.title}
             onChange={(event) => onUpdate(task.id, { title: event.target.value }, "Renamed task")}
-            className="h-auto w-full rounded-lg border border-transparent bg-transparent px-1 py-1 text-[18px] font-semibold text-[#edf0f6] hover:border-[#242a35] focus:border-[#4161c4] focus:bg-[#11151d]"
+            className="h-auto rounded-[10px] border-transparent bg-transparent px-2 py-1.5 text-[18px] font-semibold text-[#edf0f6] hover:border-[#242a35] focus:bg-[#11151d]"
           />
-          <textarea
+          <Textarea
             aria-label="Task notes"
             rows={3}
             value={task.notes}
             placeholder="Add notes…"
             onChange={(event) => onUpdate(task.id, { notes: event.target.value }, "Updated notes")}
-            className="text-field text-area text-[14px] leading-relaxed placeholder:text-[#667489]"
+            className="text-[14px] leading-relaxed placeholder:text-[#667489]"
           />
         </div>
 
@@ -193,7 +242,7 @@ export function PersonalTaskDrawer({
           <div className="grid grid-cols-3 gap-2.5">
             <div className="grid gap-1.5">
               <span className="text-[13px] text-[#8290a5]">Date</span>
-              <input
+              <Input
                 type="date"
                 aria-label="Scheduled date"
                 value={task.scheduledDate ?? ""}
@@ -208,12 +257,12 @@ export function PersonalTaskDrawer({
                     "Updated scheduled date",
                   )
                 }
-                className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
+                className="rounded-[10px]"
               />
             </div>
             <div className="grid gap-1.5">
               <span className="text-[13px] text-[#8290a5]">Start time</span>
-              <input
+              <Input
                 type="time"
                 aria-label="Scheduled start time"
                 value={
@@ -236,29 +285,19 @@ export function PersonalTaskDrawer({
                     "Updated start time",
                   );
                 }}
-                className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
+                className="rounded-[10px]"
               />
             </div>
             <div className="grid gap-1.5">
               <span className="text-[13px] text-[#8290a5]">Duration</span>
-              <select
-                aria-label="Estimated duration"
-                value={task.estimatedMinutes}
-                onChange={(event) =>
-                  onUpdate(
-                    task.id,
-                    { estimatedMinutes: Number(event.target.value) },
-                    "Updated duration",
-                  )
+              <Select
+                label="Estimated duration"
+                value={String(task.estimatedMinutes)}
+                onChange={(value) =>
+                  onUpdate(task.id, { estimatedMinutes: Number(value) }, "Updated duration")
                 }
-                className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
-              >
-                {durationOptions.map((mins) => (
-                  <option key={mins} value={mins}>
-                    {mins < 60 ? `${mins}m` : `${mins / 60}h`}
-                  </option>
-                ))}
-              </select>
+                options={durationOptions}
+              />
             </div>
           </div>
         </section>
@@ -266,88 +305,58 @@ export function PersonalTaskDrawer({
         <section className="grid grid-cols-2 gap-3 rounded-xl border border-[#212630] bg-[#101318] p-4">
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Due date</span>
-            <input
+            <Input
               type="date"
               aria-label="Due date"
               value={task.dueDate ?? ""}
               onChange={(event) =>
                 onUpdate(task.id, { dueDate: event.target.value || null }, "Updated due date")
               }
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
+              className="rounded-[10px]"
             />
           </div>
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Reminder</span>
-            <input
+            <Input
               type="time"
               aria-label="Reminder time"
               value={task.reminderTime ?? ""}
               onChange={(event) =>
                 onUpdate(task.id, { reminderTime: event.target.value || null }, "Updated reminder")
               }
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
+              className="rounded-[10px]"
             />
           </div>
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Repeat</span>
-            <select
-              aria-label="Recurrence"
+            <Select
+              label="Recurrence"
               value={task.recurrence}
-              onChange={(event) =>
-                onUpdate(
-                  task.id,
-                  { recurrence: event.target.value as RecurrenceRule },
-                  "Updated recurrence",
-                )
+              onChange={(value) =>
+                onUpdate(task.id, { recurrence: value as RecurrenceRule }, "Updated recurrence")
               }
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
-            >
-              {Object.entries(recurrenceLabel).map(([value, label]) => (
-                <option key={value || "none"} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={recurrenceOptions}
+            />
           </div>
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Priority</span>
-            <select
-              aria-label="Priority"
+            <Select
+              label="Priority"
               value={task.priority}
-              onChange={(event) =>
-                onUpdate(
-                  task.id,
-                  { priority: event.target.value as PersonalPriority },
-                  "Updated priority",
-                )
+              onChange={(value) =>
+                onUpdate(task.id, { priority: value as PersonalPriority }, "Updated priority")
               }
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
-            >
-              <option value="">No priority</option>
-              {personalPriorities.map((level) => (
-                <option key={level} value={level}>
-                  {personalPriorityLabel[level]}
-                </option>
-              ))}
-            </select>
+              options={priorityOptions}
+            />
           </div>
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">List</span>
-            <select
-              aria-label="List"
+            <Select
+              label="List"
               value={task.listId}
-              onChange={(event) =>
-                onUpdate(task.id, { listId: event.target.value }, "Moved to list")
-              }
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
-            >
-              <option value="inbox">Inbox</option>
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.name}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => onUpdate(task.id, { listId: value }, "Moved to list")}
+              options={listOptions}
+            />
           </div>
           <div className="flex items-end">
             <button
@@ -363,10 +372,10 @@ export function PersonalTaskDrawer({
                   task.someday ? "Moved out of Someday" : "Moved to Someday",
                 )
               }
-              className={`h-9 w-full rounded-lg border text-[14px] font-medium transition-colors ${
+              className={`h-12 w-full rounded-[10px] border text-[14px] font-medium transition-colors ${
                 task.someday
                   ? "border-[#4b609c] bg-[#16213c] text-[#a7c0ff]"
-                  : "border-[#2c3340] bg-[#0b0d11] text-[#9ba9be] hover:bg-[#171c25]"
+                  : "border-[#303642] bg-[#101216] text-[#d7dfeb] hover:border-[#485264] hover:bg-[#171b22]"
               }`}
             >
               {task.someday ? "In Someday" : "Move to Someday"}
@@ -417,18 +426,18 @@ export function PersonalTaskDrawer({
             ))}
           </div>
           <form onSubmit={handleAddSubtask} className="mt-2.5 flex gap-2">
-            <input
+            <Input
               type="text"
               value={subtaskTitle}
               onChange={(event) => setSubtaskTitle(event.target.value)}
               placeholder="Add a subtask…"
               aria-label="New subtask"
-              className="h-9 flex-1 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-3 text-[14px]"
+              className="h-10 flex-1 rounded-[10px]"
             />
             <button
               type="submit"
               disabled={!subtaskTitle.trim()}
-              className="h-9 rounded-lg border border-[#303641] bg-[#161a22] px-3.5 text-[14px] font-medium text-[#dbe3f0] hover:bg-[#202631] disabled:opacity-40"
+              className="h-10 rounded-[10px] border border-[#303642] bg-[#14171c] px-4 text-[14px] font-medium text-[#dbe3f0] hover:bg-[#202631] disabled:opacity-40"
             >
               Add
             </button>
@@ -463,18 +472,18 @@ export function PersonalTaskDrawer({
             ))}
           </div>
           <form onSubmit={handleAddTag} className="flex gap-2">
-            <input
+            <Input
               type="text"
               value={tagInput}
               onChange={(event) => setTagInput(event.target.value)}
               placeholder="Add tag…"
               aria-label="New tag"
-              className="h-9 flex-1 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-3 text-[14px]"
+              className="h-10 flex-1 rounded-[10px]"
             />
             <button
               type="submit"
               disabled={!tagInput.trim()}
-              className="h-9 rounded-lg border border-[#303641] bg-[#161a22] px-3.5 text-[14px] font-medium text-[#dbe3f0] hover:bg-[#202631] disabled:opacity-40"
+              className="h-10 rounded-[10px] border border-[#303642] bg-[#14171c] px-4 text-[14px] font-medium text-[#dbe3f0] hover:bg-[#202631] disabled:opacity-40"
             >
               Add
             </button>
@@ -485,19 +494,12 @@ export function PersonalTaskDrawer({
           <h3 className="m-0 mb-2.5 text-[13px] font-semibold text-[#94a3b8]">
             Linked shared issue
           </h3>
-          <select
-            aria-label="Linked shared issue"
+          <Select
+            label="Linked shared issue"
             value={task.linkedRef?.key ?? ""}
-            onChange={(event) => handleLinkIssue(event.target.value)}
-            className="h-9 w-full rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px]"
-          >
-            <option value="">None</option>
-            {sharedIssues.slice(0, 50).map((issue) => (
-              <option key={issue.id} value={issue.key}>
-                {issue.key} · {issue.title}
-              </option>
-            ))}
-          </select>
+            onChange={handleLinkIssue}
+            options={issueOptions}
+          />
         </section>
       </div>
 

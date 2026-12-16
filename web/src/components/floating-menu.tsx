@@ -67,6 +67,8 @@ export function FloatingMenu({
       const desiredHeight = Math.min(element.scrollHeight + 2, 260);
       const opensAbove = desiredHeight > below && above > below;
       element.style.maxHeight = `${Math.min(260, opensAbove ? above : below)}px`;
+      element.style.transformOrigin = opensAbove ? "bottom center" : "top center";
+      element.style.setProperty("--menu-offset-y", opensAbove ? "6px" : "-6px");
 
       const bounds = element.getBoundingClientRect();
       element.style.left = `${Math.max(viewportLeft + edge, Math.min(rect.left, viewportLeft + width - edge - bounds.width))}px`;
@@ -108,7 +110,7 @@ export function FloatingMenu({
       ref={menu}
       popover="manual"
       data-closing={closing || undefined}
-      className={`fixed inset-auto m-0 overflow-y-auto data-closing:pointer-events-none data-closing:animate-[select-out_110ms_ease-in_forwards] motion-reduce:data-closing:animate-none ${className}`}
+      className={`fixed inset-auto m-0 animate-[select-in_160ms_cubic-bezier(0.16,1,0.3,1)_both] overflow-y-auto data-closing:pointer-events-none data-closing:animate-[select-out_140ms_cubic-bezier(0.4,0,1,1)_forwards] motion-reduce:animate-none motion-reduce:data-closing:animate-none ${className}`}
     >
       {children}
     </div>

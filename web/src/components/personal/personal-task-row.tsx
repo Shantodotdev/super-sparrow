@@ -1,10 +1,7 @@
 import { addDays, format, parseISO } from "date-fns";
+import { issuePriorityColor, issuePriorityIcon, issuePriorityLabel } from "../../lib/issue-status";
 import { formatDuration, formatTimeRange, toDateKey } from "../../lib/personal-parse";
-import {
-  isTaskOverdue,
-  personalPriorityColor,
-  personalPriorityLabel,
-} from "../../lib/personal-planner";
+import { isTaskOverdue } from "../../lib/personal-planner";
 import type { PersonalList, PersonalTask } from "../../lib/personal-types";
 import { Icon } from "../icon";
 
@@ -29,7 +26,7 @@ function formatShortDate(dateKey: string): string {
   }
 }
 
-/** A personal task row matching the Issues page typography with distinct scheduled and due chips. */
+/** A personal task row matching the Issues page typography and priority indicators. */
 export function PersonalTaskRow({
   task,
   list,
@@ -152,10 +149,13 @@ export function PersonalTaskRow({
 
           {task.priority && (
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border border-[#252a34] bg-[#14171f] px-2.5 py-0.5 text-[13px] font-medium ${personalPriorityColor[task.priority]}`}
+              className={`inline-flex items-center gap-1.5 rounded-full border border-[#252a34] bg-[#14171f] px-2.5 py-0.5 text-[13px] font-medium ${issuePriorityColor[task.priority]}`}
             >
-              <Icon name="flag" className="size-3.5" />
-              {personalPriorityLabel[task.priority]}
+              <Icon
+                name={issuePriorityIcon[task.priority]}
+                className={`size-3.5 ${issuePriorityColor[task.priority]}`}
+              />
+              {issuePriorityLabel[task.priority]}
             </span>
           )}
 

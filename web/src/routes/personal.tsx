@@ -2,19 +2,21 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { format, parseISO } from "date-fns";
 import { useMemo, useState, type FormEvent } from "react";
+import { all, Filter } from "../components/filter";
 import { Icon, type IconName } from "../components/icon";
+import { Input } from "../components/input";
 import { PersonalCapture } from "../components/personal/personal-capture";
 import { PersonalTaskDrawer } from "../components/personal/personal-task-drawer";
 import { PersonalTaskRow } from "../components/personal/personal-task-row";
 import { useToast } from "../components/toast";
-import { toDateKey } from "../lib/personal-parse";
 import {
-  countPersonalViews,
-  isTaskOverdue,
-  matchesPersonalView,
-  personalPriorities,
-  personalPriorityLabel,
-} from "../lib/personal-planner";
+  issuePriorities,
+  issuePriorityColor,
+  issuePriorityIcon,
+  issuePriorityLabel,
+} from "../lib/issue-status";
+import { toDateKey } from "../lib/personal-parse";
+import { countPersonalViews, isTaskOverdue, matchesPersonalView } from "../lib/personal-planner";
 import { usePersonalStore } from "../lib/personal-store";
 import type { PersonalPriority, PersonalTask, PersonalView } from "../lib/personal-types";
 import type { Issue } from "../lib/types";
@@ -46,7 +48,30 @@ const viewItems: Array<{ id: PersonalView; label: string; icon: IconName; accent
 
 const listColors = ["#5379ff", "#4fc3f7", "#44ce91", "#f2c464", "#a574ff", "#f38b8b"];
 
-/** Owner-scoped Personal Issues workspace. */
+const priorityFilterOptions = issuePriorities.map((level) => ({
+  value: level,
+  label: issuePriorityLabel[level],
+  icon: issuePriorityIcon[level],
+  iconClassName: issuePriorityColor[level],
+  labelClassName: issuePriorityColor[level],
+}));
+
+const teamLinkFilterOptions = [
+  {
+    value: "linked",
+    label: "Linked to team",
+    icon: "link" as const,
+    iconClassName: "text-[#8ba7ff]",
+  },
+  {
+    value: "unlinked",
+    label: "Personal only",
+    icon: "square-check" as const,
+    iconClassName: "text-[#44ce91]",
+  },
+];
+
+/** Owner-scoped Personal Issues workspace reusing Issues page controls and typography. */
 function PersonalIssuesPage() {
   const { notify } = useToast();
   const { data: me } = useQuery(meQuery);
@@ -60,9 +85,9 @@ function PersonalIssuesPage() {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [priorityFilter, setPriorityFilter] = useState<PersonalPriority | "all">("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>(all);
   const [scheduleFilter, setScheduleFilter] = useState<"all" | "scheduled" | "unscheduled">("all");
-  const [linkedOnly, setLinkedOnly] = useState(false);
+  const [linkFilter, setLinkFilter] = useState<string>(all);
   const [showCompleted, setShowCompleted] = useState(false);
 
   const [creatingList, setCreatingList] = useState(false);
@@ -113,10 +138,13 @@ function PersonalIssuesPage() {
         return false;
       }
       if (activeTag && !task.tags.includes(activeTag)) return false;
-      if (priorityFilter !== "all" && task.priority !== priorityFilter) return false;
+      if (priorityFilter !== all && task.priority !== (priorityFilter as PersonalPriority)) {
+        return false;
+      }
       if (scheduleFilter === "scheduled" && !task.scheduledDate) return false;
       if (scheduleFilter === "unscheduled" && task.scheduledDate) return false;
-      if (linkedOnly && !task.linkedRef) return false;
+      if (linkFilter === "linked" && !task.linkedRef) return false;
+      if (linkFilter === "unlinked" && task.linkedRef) return false;
       if (
         q &&
         !task.title.toLowerCase().includes(q) &&
@@ -135,7 +163,7 @@ function PersonalIssuesPage() {
     activeTag,
     priorityFilter,
     scheduleFilter,
-    linkedOnly,
+    linkFilter,
     searchQuery,
   ]);
 
@@ -244,14 +272,14 @@ function PersonalIssuesPage() {
                 onSubmit={handleCreateList}
                 className="mb-2.5 rounded-lg border border-[#28303e] bg-[#11151d] p-2.5"
               >
-                <input
+                <Input
                   autoFocus
                   type="text"
                   value={newListName}
                   onChange={(event) => setNewListName(event.target.value)}
                   placeholder="List name…"
                   aria-label="New list name"
-                  className="h-8 w-full rounded-md border border-[#2c3340] bg-[#0a0c10] px-2.5 text-[14px]"
+                  className="h-9 rounded-[8px]"
                 />
                 <div className="mt-2.5 flex items-center justify-between">
                   <div className="flex gap-1.5">
@@ -417,39 +445,38 @@ function PersonalIssuesPage() {
             }}
           />
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative max-w-[320px] min-w-[200px] flex-[1_1_220px]">
-              <Icon
-                name="search"
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-[#738298]"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Search tasks…"
-                aria-label="Filter personal tasks"
-                className="h-9 w-full rounded-full border border-[#242a35] bg-[#0e1117] pr-3.5 pl-10 text-[14px] text-[#edf0f6] placeholder:text-[#667489]"
-              />
-            </div>
+          {/* Toolbar matching the Issues and Pull Requests pages */}
+          <div className="flex flex-wrap items-center gap-[12px]">
+            <Input
+              className="w-[295px] max-w-[295px] min-w-[160px] flex-[1_1_180px] rounded-full"
+              placeholder="Search tasks..."
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") event.currentTarget.blur();
+              }}
+              aria-label="Filter personal tasks"
+            />
 
-            <select
-              aria-label="Filter by priority"
+            <Filter
+              name="Priority"
               value={priorityFilter}
-              onChange={(event) =>
-                setPriorityFilter(event.target.value as PersonalPriority | "all")
-              }
-              className="h-9 w-auto rounded-full border border-[#252b36] bg-[#101318] px-3.5 text-[14px] text-[#c5cfdd]"
-            >
-              <option value="all">All priorities</option>
-              {personalPriorities.map((level) => (
-                <option key={level} value={level}>
-                  {personalPriorityLabel[level]}
-                </option>
-              ))}
-            </select>
+              onChange={setPriorityFilter}
+              options={priorityFilterOptions}
+            />
 
-            <div className="flex items-center rounded-full border border-[#252b36] bg-[#101318] p-0.5 text-[13px]">
+            <Filter
+              name="Link"
+              value={linkFilter}
+              onChange={setLinkFilter}
+              options={teamLinkFilterOptions}
+            />
+
+            <div
+              role="group"
+              aria-label="Schedule filter"
+              className="inline-flex gap-[4px] rounded-full border border-[#292e38] bg-[#0d0f12] p-[4px]"
+            >
               {(
                 [
                   { id: "all", label: "All" },
@@ -460,12 +487,9 @@ function PersonalIssuesPage() {
                 <button
                   key={opt.id}
                   type="button"
+                  aria-pressed={scheduleFilter === opt.id}
                   onClick={() => setScheduleFilter(opt.id)}
-                  className={`rounded-full border-0 px-3 py-1 transition-colors ${
-                    scheduleFilter === opt.id
-                      ? "bg-[#1f2633] font-medium text-[#edf0f6]"
-                      : "bg-transparent text-[#8b9ab0] hover:text-[#dce4f2]"
-                  }`}
+                  className="rounded-full border-0 bg-transparent px-4 py-2 text-[14px] font-[550] text-[#9eabbd] hover:text-[#e4eaf4] aria-pressed:bg-[#20252d] aria-pressed:text-[#f5f6fa]"
                 >
                   {opt.label}
                 </button>
@@ -474,23 +498,11 @@ function PersonalIssuesPage() {
 
             <button
               type="button"
-              onClick={() => setLinkedOnly((v) => !v)}
-              className={`h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors ${
-                linkedOnly
-                  ? "border-[#3c569c] bg-[#15213d] text-[#a5bfff]"
-                  : "border-[#252b36] bg-[#101318] text-[#95a4ba] hover:text-[#dce4f2]"
-              }`}
-            >
-              Linked to team
-            </button>
-
-            <button
-              type="button"
               onClick={() => setShowCompleted((v) => !v)}
-              className={`ml-auto h-9 rounded-full border px-3.5 text-[13px] font-medium transition-colors ${
+              className={`ml-auto min-h-12 rounded-[10px] border px-3.5 text-[13px] font-medium transition-colors ${
                 showCompleted
                   ? "border-[#255c44] bg-[#122920] text-[#72e0ad]"
-                  : "border-[#252b36] bg-[#101318] text-[#95a4ba] hover:text-[#dce4f2]"
+                  : "border-[#303642] bg-[#101216] text-[#d7dfeb] hover:border-[#485264] hover:bg-[#171b22]"
               }`}
             >
               {showCompleted

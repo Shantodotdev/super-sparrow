@@ -9,6 +9,7 @@ import {
 import { personalPriorityColor } from "../../lib/personal-planner";
 import type { CalendarCommitment, PersonalList, PersonalTask } from "../../lib/personal-types";
 import { Icon } from "../icon";
+import { Input } from "../input";
 
 type CalendarMode = "day" | "week";
 
@@ -168,7 +169,7 @@ export function CalendarGrid({
           )}
 
           <div
-            className="flex items-center rounded-full border border-[#252b36] bg-[#101318] p-0.5 text-[14px]"
+            className={`relative isolate inline-flex shrink-0 gap-[2px] rounded-full border border-[#292e38] bg-[#101216] p-[3px] before:pointer-events-none before:absolute before:inset-y-[3px] before:left-[3px] before:z-0 before:w-[calc(50%-4px)] before:rounded-full before:bg-[#273142] before:transition-transform before:duration-220 before:ease-[cubic-bezier(0.2,0.8,0.2,1)] before:content-[''] motion-reduce:before:transition-none ${mode === "week" ? "before:translate-x-[calc(100%+2px)]" : ""}`}
             role="group"
             aria-label="Calendar range"
           >
@@ -176,12 +177,9 @@ export function CalendarGrid({
               <button
                 key={option}
                 type="button"
+                aria-pressed={mode === option}
                 onClick={() => setMode(option)}
-                className={`rounded-full border-0 px-3.5 py-1 font-medium capitalize transition-colors ${
-                  mode === option
-                    ? "bg-[#1f2633] text-[#edf0f6]"
-                    : "bg-transparent text-[#8d9cb2] hover:text-[#dce4f2]"
-                }`}
+                className="relative z-1 inline-flex w-24 shrink-0 items-center justify-center rounded-full border-0 bg-transparent px-[10px] py-[6px] text-[13px] font-[550] text-[#9ba9bc] capitalize transition-colors duration-180 ease-[ease] hover:text-[#edf0f6] aria-pressed:text-[#edf0f6] motion-reduce:transition-none"
               >
                 {option}
               </button>
@@ -201,18 +199,14 @@ export function CalendarGrid({
                 {unscheduledTasks.length}
               </span>
             </h2>
-            <div className="relative mt-2">
-              <Icon
-                name="search"
-                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#6e7d92]"
-              />
-              <input
+            <div className="mt-2.5">
+              <Input
                 type="text"
                 value={railFilter}
                 onChange={(event) => setRailFilter(event.target.value)}
-                placeholder="Filter unscheduled…"
+                placeholder="Search unscheduled..."
                 aria-label="Filter unscheduled tasks"
-                className="h-9 w-full rounded-lg border border-[#242a35] bg-[#0e1117] pr-3 pl-9 text-[14px] text-[#edf0f6] placeholder:text-[#667489]"
+                className="h-10 w-full rounded-full"
               />
             </div>
           </div>

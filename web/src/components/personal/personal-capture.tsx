@@ -1,7 +1,12 @@
 import { addDays } from "date-fns";
 import { useMemo, useState, type FormEvent } from "react";
+import {
+  issuePriorities,
+  issuePriorityColor,
+  issuePriorityIcon,
+  issuePriorityLabel,
+} from "../../lib/issue-status";
 import { parsePersonalCapture, toDateKey } from "../../lib/personal-parse";
-import { personalPriorities, personalPriorityLabel } from "../../lib/personal-planner";
 import type { NewPersonalTaskInput } from "../../lib/personal-store";
 import type {
   LinkedSharedRef,
@@ -11,6 +16,8 @@ import type {
 } from "../../lib/personal-types";
 import type { Issue } from "../../lib/types";
 import { Icon } from "../icon";
+import { Input } from "../input";
+import { Select } from "../select";
 
 type PersonalCaptureProps = {
   lists: PersonalList[];
@@ -33,7 +40,16 @@ const tokenTone: Record<string, string> = {
   flag: "border-[#5e4d20] bg-[#261f0d] text-[#f5d06f]",
 };
 
-/** Natural-language quick capture bar with live parsed token pills and optional shared-issue linking. */
+const durationOptions = [
+  { value: "15", label: "15m" },
+  { value: "30", label: "30m" },
+  { value: "45", label: "45m" },
+  { value: "60", label: "1h" },
+  { value: "90", label: "1h 30m" },
+  { value: "120", label: "2h" },
+];
+
+/** Natural-language quick capture bar using shared Select and Input components. */
 export function PersonalCapture({
   lists,
   sharedIssues,
@@ -51,6 +67,47 @@ export function PersonalCapture({
   const [linkedIssueKey, setLinkedIssueKey] = useState<string>("");
 
   const parsed = useMemo(() => parsePersonalCapture(text, lists), [text, lists]);
+
+  const listOptions = useMemo(
+    () => [
+      { value: "inbox", label: "Inbox", icon: "inbox" as const, iconClassName: "text-[#8ba7ff]" },
+      ...lists.map((list) => ({
+        value: list.id,
+        label: list.name,
+        leading: (
+          <span
+            aria-hidden="true"
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: list.color }}
+          />
+        ),
+      })),
+    ],
+    [lists],
+  );
+
+  const priorityOptions = useMemo(
+    () =>
+      (["", ...issuePriorities] as PersonalPriority[]).map((level) => ({
+        value: level,
+        label: issuePriorityLabel[level],
+        icon: issuePriorityIcon[level],
+        iconClassName: issuePriorityColor[level],
+        labelClassName: level ? issuePriorityColor[level] : undefined,
+      })),
+    [],
+  );
+
+  const issueOptions = useMemo(
+    () => [
+      { value: "", label: "None" },
+      ...sharedIssues.slice(0, 40).map((issue) => ({
+        value: issue.key,
+        label: `${issue.key} · ${issue.title}`,
+      })),
+    ],
+    [sharedIssues],
+  );
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
@@ -157,84 +214,56 @@ export function PersonalCapture({
       )}
 
       {showOptions && (
-        <div className="mt-3 grid grid-cols-5 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[960px]:grid-cols-2 max-[700px]:pl-0">
+        <div className="mt-3 grid grid-cols-5 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[1020px]:grid-cols-2 max-[700px]:pl-0">
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">List</span>
-            <select
-              aria-label="Task list"
+            <Select
+              label="Task list"
               value={manualListId || activeListId || "inbox"}
-              onChange={(event) => setManualListId(event.target.value)}
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
-            >
-              <option value="inbox">Inbox</option>
-              {lists.map((list) => (
-                <option key={list.id} value={list.id}>
-                  {list.name}
-                </option>
-              ))}
-            </select>
+              onChange={setManualListId}
+              options={listOptions}
+            />
           </div>
 
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Priority</span>
-            <select
-              aria-label="Task priority"
+            <Select
+              label="Task priority"
               value={manualPriority}
-              onChange={(event) => setManualPriority(event.target.value as PersonalPriority)}
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
-            >
-              <option value="">None</option>
-              {personalPriorities.map((level) => (
-                <option key={level} value={level}>
-                  {personalPriorityLabel[level]}
-                </option>
-              ))}
-            </select>
+              onChange={(value) => setManualPriority(value as PersonalPriority)}
+              options={priorityOptions}
+            />
           </div>
 
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Due date</span>
-            <input
+            <Input
               type="date"
               aria-label="Task due date"
               value={manualDueDate}
               onChange={(event) => setManualDueDate(event.target.value)}
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
+              className="rounded-[10px]"
             />
           </div>
 
           <div className="grid gap-1.5">
             <span className="text-[13px] font-medium text-[#8290a5]">Estimate</span>
-            <select
-              aria-label="Estimated duration"
-              value={manualDuration}
-              onChange={(event) => setManualDuration(Number(event.target.value))}
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
-            >
-              <option value={15}>15m</option>
-              <option value={30}>30m</option>
-              <option value={45}>45m</option>
-              <option value={60}>1h</option>
-              <option value={90}>1h 30m</option>
-              <option value={120}>2h</option>
-            </select>
+            <Select
+              label="Estimated duration"
+              value={String(manualDuration)}
+              onChange={(value) => setManualDuration(Number(value))}
+              options={durationOptions}
+            />
           </div>
 
-          <div className="grid gap-1.5 max-[960px]:col-span-2">
+          <div className="grid gap-1.5 max-[1020px]:col-span-2">
             <span className="text-[13px] font-medium text-[#8290a5]">Link shared issue</span>
-            <select
-              aria-label="Link shared issue"
+            <Select
+              label="Link shared issue"
               value={linkedIssueKey}
-              onChange={(event) => setLinkedIssueKey(event.target.value)}
-              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
-            >
-              <option value="">None</option>
-              {sharedIssues.slice(0, 40).map((issue) => (
-                <option key={issue.id} value={issue.key}>
-                  {issue.key} · {issue.title}
-                </option>
-              ))}
-            </select>
+              onChange={setLinkedIssueKey}
+              options={issueOptions}
+            />
           </div>
         </div>
       )}

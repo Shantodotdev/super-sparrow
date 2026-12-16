@@ -3,11 +3,12 @@ import { FloatingMenu } from "./floating-menu";
 import { usePresence } from "../hooks/use-presence";
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-type SelectOption = {
+export type SelectOption = {
   value: string;
   label: string;
   icon?: IconName;
   iconClassName?: string;
+  labelClassName?: string;
   leading?: ReactNode;
 };
 
@@ -35,7 +36,7 @@ export function Select({
   const container = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const menu = usePresence(open, 140);
+  const menu = usePresence(open, 150);
   const [active, setActive] = useState(0);
   const selected = Math.max(
     0,
@@ -142,6 +143,7 @@ export function Select({
           setOpen(!open);
         }}
       >
+        {variant === "filter" && <span className="text-[#e5e8ef]">{label}</span>}
         {selectedOption?.leading ??
           (selectedIcon && (
             <Icon
@@ -151,16 +153,15 @@ export function Select({
               }
             />
           ))}
-        {variant === "filter" && <span className="text-[#e5e8ef]">{label}</span>}
         <span
-          className={`custom-select-value min-w-0 flex-1 truncate text-left ${variant === "filter" ? "text-[#a9b6c8]" : ""}`}
+          className={`custom-select-value min-w-0 flex-1 truncate text-left ${selectedOption?.labelClassName ?? (variant === "filter" ? "text-[#a9b6c8]" : "")}`}
         >
           {selectedOption?.label ?? placeholder ?? value}
         </span>
         {variant !== "chip" && (
           <Icon
             name="chevron-down"
-            className={`h-4 w-4 flex-none transition-[transform,color] duration-150 ease-[ease] motion-reduce:transition-none ${open ? "rotate-180 text-[#c2cdde]" : "text-[#8999ad]"}`}
+            className={`h-4 w-4 flex-none transition-[transform,color] duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${open ? "rotate-180 text-[#c2cdde]" : "text-[#8999ad]"}`}
           />
         )}
       </button>
@@ -186,7 +187,7 @@ export function Select({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(index)}
             >
-              <span className="flex items-center gap-2">
+              <span className={`flex items-center gap-2 ${option.labelClassName ?? ""}`}>
                 {option.leading ??
                   (option.icon && <Icon name={option.icon} className={option.iconClassName} />)}
                 {option.label}

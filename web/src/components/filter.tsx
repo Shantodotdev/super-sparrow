@@ -1,10 +1,10 @@
-import { Select } from "./select";
+import { Select, type SelectOption } from "./select";
 
 type FilterProps = {
   name: string;
   value: string;
   onChange: (value: string) => void;
-  options: { value: string; label: string }[];
+  options: SelectOption[];
 };
 
 /** The value of a filter's "All" choice, which narrows nothing. */
