@@ -2,13 +2,13 @@ import { addDays } from "date-fns";
 import { useMemo, useState, type FormEvent } from "react";
 import { parsePersonalCapture, toDateKey } from "../../lib/personal-parse";
 import { personalPriorities, personalPriorityLabel } from "../../lib/personal-planner";
+import type { NewPersonalTaskInput } from "../../lib/personal-store";
 import type {
   LinkedSharedRef,
   PersonalList,
   PersonalPriority,
   PersonalView,
 } from "../../lib/personal-types";
-import type { NewPersonalTaskInput } from "../../lib/personal-store";
 import type { Issue } from "../../lib/types";
 import { Icon } from "../icon";
 
@@ -103,11 +103,11 @@ export function PersonalCapture({
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-xl border border-[#252b36] bg-[#101318] p-3 transition-colors focus-within:border-[#4263c7]"
+      className="rounded-xl border border-[#252b36] bg-[#101318] px-3.5 py-2.5 transition-colors focus-within:border-[#4263c7]"
     >
-      <div className="flex items-center gap-2.5">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[#192030] text-[#7c9cff]">
-          <Icon name="plus" className="size-4" />
+      <div className="flex items-center gap-3">
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-[#192030] text-[#7c9cff]">
+          <Icon name="plus" className="size-[17px]" />
         </span>
         <input
           type="text"
@@ -115,25 +115,25 @@ export function PersonalCapture({
           onChange={(event) => setText(event.target.value)}
           placeholder='Add a personal task… e.g. "Draft OAuth spec today 2pm 1h due fri !high #mcp"'
           aria-label="Quick capture personal task"
-          className="h-9 w-full border-0 bg-transparent px-1 text-[14px] text-[#edf0f6] placeholder:text-[#6f7e94] focus:outline-none focus-visible:outline-none"
+          className="h-10 w-full border-0 bg-transparent px-1 text-[15px] text-[#edf0f6] placeholder:text-[#6f7e94] focus:outline-none focus-visible:outline-none"
         />
         <button
           type="button"
           onClick={() => setShowOptions((open) => !open)}
           aria-expanded={showOptions}
-          className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors ${
+          className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] font-medium transition-colors ${
             showOptions
               ? "border-[#415ba3] bg-[#16213a] text-[#a7c0ff]"
               : "border-[#2a303b] bg-[#141820] text-[#9ba9be] hover:bg-[#1c212c] hover:text-[#e2e8f2]"
           }`}
         >
-          <Icon name="list-filter" className="size-3.5" />
+          <Icon name="list-filter" className="size-4" />
           Options
         </button>
         <button
           type="submit"
           disabled={!text.trim()}
-          className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[#5f7fff] bg-[#2455eb] px-3.5 text-[13px] font-[550] text-white shadow-[0_4px_14px_#2455eb38,inset_0_1px_#ffffff24] transition-colors hover:border-[#89a0ff] hover:bg-[#3566f6] disabled:opacity-40"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[#5f7fff] bg-[#2455eb] px-4 text-[14px] font-[550] text-white shadow-[0_4px_14px_#2455eb38,inset_0_1px_#ffffff24] transition-colors hover:border-[#89a0ff] hover:bg-[#3566f6] disabled:opacity-40"
         >
           Add
         </button>
@@ -141,14 +141,14 @@ export function PersonalCapture({
 
       {parsed.tokens.length > 0 && (
         <div
-          className="mt-2.5 flex flex-wrap items-center gap-1.5 pl-9"
+          className="mt-2.5 flex flex-wrap items-center gap-2 pl-11"
           aria-label="Parsed capture attributes"
         >
-          <span className="text-[11px] text-[#7f8ea3]">Detected:</span>
+          <span className="text-[13px] text-[#7f8ea3]">Detected:</span>
           {parsed.tokens.map((token, index) => (
             <span
               key={`${token.kind}-${token.label}-${index}`}
-              className={`rounded-full border px-2 py-0.5 text-[11px] font-medium ${tokenTone[token.kind] ?? "border-[#303641] bg-[#181c24] text-[#c5cfdd]"}`}
+              className={`rounded-full border px-2.5 py-0.5 text-[13px] font-medium ${tokenTone[token.kind] ?? "border-[#303641] bg-[#181c24] text-[#c5cfdd]"}`}
             >
               {token.label}
             </span>
@@ -157,14 +157,14 @@ export function PersonalCapture({
       )}
 
       {showOptions && (
-        <div className="mt-3 grid grid-cols-5 gap-2.5 border-t border-[#1e232d] pt-3 pl-9 max-[960px]:grid-cols-2 max-[700px]:pl-0">
-          <div className="grid gap-1">
-            <span className="text-[11px] font-medium text-[#8290a5]">List</span>
+        <div className="mt-3 grid grid-cols-5 gap-3 border-t border-[#1e232d] pt-3 pl-11 max-[960px]:grid-cols-2 max-[700px]:pl-0">
+          <div className="grid gap-1.5">
+            <span className="text-[13px] font-medium text-[#8290a5]">List</span>
             <select
               aria-label="Task list"
               value={manualListId || activeListId || "inbox"}
               onChange={(event) => setManualListId(event.target.value)}
-              className="h-8 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[12px] text-[#e2e7f0]"
+              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
             >
               <option value="inbox">Inbox</option>
               {lists.map((list) => (
@@ -175,13 +175,13 @@ export function PersonalCapture({
             </select>
           </div>
 
-          <div className="grid gap-1">
-            <span className="text-[11px] font-medium text-[#8290a5]">Priority</span>
+          <div className="grid gap-1.5">
+            <span className="text-[13px] font-medium text-[#8290a5]">Priority</span>
             <select
               aria-label="Task priority"
               value={manualPriority}
               onChange={(event) => setManualPriority(event.target.value as PersonalPriority)}
-              className="h-8 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[12px] text-[#e2e7f0]"
+              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
             >
               <option value="">None</option>
               {personalPriorities.map((level) => (
@@ -192,24 +192,24 @@ export function PersonalCapture({
             </select>
           </div>
 
-          <div className="grid gap-1">
-            <span className="text-[11px] font-medium text-[#8290a5]">Due date</span>
+          <div className="grid gap-1.5">
+            <span className="text-[13px] font-medium text-[#8290a5]">Due date</span>
             <input
               type="date"
               aria-label="Task due date"
               value={manualDueDate}
               onChange={(event) => setManualDueDate(event.target.value)}
-              className="h-8 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[12px] text-[#e2e7f0]"
+              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
             />
           </div>
 
-          <div className="grid gap-1">
-            <span className="text-[11px] font-medium text-[#8290a5]">Estimate</span>
+          <div className="grid gap-1.5">
+            <span className="text-[13px] font-medium text-[#8290a5]">Estimate</span>
             <select
               aria-label="Estimated duration"
               value={manualDuration}
               onChange={(event) => setManualDuration(Number(event.target.value))}
-              className="h-8 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[12px] text-[#e2e7f0]"
+              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
             >
               <option value={15}>15m</option>
               <option value={30}>30m</option>
@@ -220,13 +220,13 @@ export function PersonalCapture({
             </select>
           </div>
 
-          <div className="grid gap-1 max-[960px]:col-span-2">
-            <span className="text-[11px] font-medium text-[#8290a5]">Link shared issue</span>
+          <div className="grid gap-1.5 max-[960px]:col-span-2">
+            <span className="text-[13px] font-medium text-[#8290a5]">Link shared issue</span>
             <select
               aria-label="Link shared issue"
               value={linkedIssueKey}
               onChange={(event) => setLinkedIssueKey(event.target.value)}
-              className="h-8 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[12px] text-[#e2e7f0]"
+              className="h-9 rounded-lg border border-[#2c3340] bg-[#0b0d11] px-2.5 text-[14px] text-[#e2e7f0]"
             >
               <option value="">None</option>
               {sharedIssues.slice(0, 40).map((issue) => (

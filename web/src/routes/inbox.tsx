@@ -69,9 +69,7 @@ function ActionableInboxPage() {
   return (
     <>
       <PageHeader
-        crumb="Personal / Inbox"
         title="Inbox"
-        description="Mentions, PR review requests, agent completions, critical findings, and overdue work."
         action={
           <button
             type="button"
@@ -80,9 +78,9 @@ function ActionableInboxPage() {
               store.markAllInboxRead();
               notify("Marked all inbox items as read");
             }}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#303641] bg-[#14171c] px-4 py-2 text-[13px] font-medium text-[#dce4f2] transition-colors hover:bg-[#1f242e] disabled:opacity-40"
+            className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[#303641] bg-[#14171c] px-4 py-2 text-[14px] font-medium text-[#dce4f2] transition-colors hover:bg-[#1f242e] disabled:opacity-40"
           >
-            <Icon name="check" className="size-3.5 text-[#44ce91]" />
+            <Icon name="check" className="size-4 text-[#44ce91]" />
             Mark all read
           </button>
         }
@@ -104,14 +102,14 @@ function ActionableInboxPage() {
                 key={entry.id}
                 type="button"
                 onClick={() => setTab(entry.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] font-medium transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-[14px] font-medium transition-colors ${
                   tab === entry.id
                     ? "border-[#3c569c] bg-[#15213d] text-[#edf0f6]"
                     : "border-transparent bg-transparent text-[#8f9eb3] hover:bg-[#141820] hover:text-[#dce4f2]"
                 }`}
               >
                 {entry.label}
-                <span className="text-[11px] tabular-nums opacity-75">{entry.count}</span>
+                <span className="text-[13px] tabular-nums opacity-75">{entry.count}</span>
               </button>
             ))}
           </div>
@@ -120,7 +118,7 @@ function ActionableInboxPage() {
             aria-label="Filter inbox category"
             value={kindFilter}
             onChange={(event) => setKindFilter(event.target.value as InboxItemKind | "all")}
-            className="h-8 w-auto rounded-full border border-[#252b36] bg-[#101318] px-3 text-[12px] text-[#c5cfdd]"
+            className="h-9 w-auto rounded-full border border-[#252b36] bg-[#101318] px-3.5 text-[14px] text-[#c5cfdd]"
           >
             <option value="all">All types</option>
             {(Object.keys(kindMeta) as InboxItemKind[]).map((kind) => (
@@ -136,10 +134,6 @@ function ActionableInboxPage() {
           <div className="grid justify-items-center gap-2.5 rounded-xl border border-dashed border-[#2b3039] bg-[#0c0e12] px-6 py-16 text-center">
             <Icon name="inbox" className="size-8 text-[#6e7d92]" />
             <h2 className="text-[16px] font-semibold text-[#edf0f6]">Inbox zero</h2>
-            <p className="max-w-120 text-[13px] text-[#8d9cb2]">
-              No items in this view right now. Switch tabs or check back when agents or teammates
-              need your review.
-            </p>
           </div>
         ) : (
           <div className="space-y-2.5">
@@ -166,20 +160,20 @@ function ActionableInboxPage() {
                             className="size-2 shrink-0 rounded-full bg-[#4c7aff]"
                           />
                         )}
-                        <strong className="text-[14px] font-semibold text-[#edf0f6]">
+                        <strong className="text-[15px] font-semibold text-[#eef0f5]">
                           {item.title}
                         </strong>
-                        <span className="rounded-full border border-[#272e3a] bg-[#141821] px-2 py-0.5 text-[11px] text-[#9aa8bd]">
+                        <span className="rounded-full border border-[#272e3a] bg-[#141821] px-2.5 py-0.5 text-[13px] text-[#9aa8bd]">
                           {meta.label}
                         </span>
                         {item.snoozedUntil && (
-                          <span className="rounded-full border border-[#52401f] bg-[#241c0d] px-2 py-0.5 text-[11px] text-[#f2c464]">
+                          <span className="rounded-full border border-[#52401f] bg-[#241c0d] px-2.5 py-0.5 text-[13px] text-[#f2c464]">
                             Snoozed · {item.snoozedUntil}
                           </span>
                         )}
                       </div>
-                      <p className="mt-1 text-[13px] text-[#95a4ba]">{item.subtitle}</p>
-                      <div className="mt-2 flex items-center gap-2 text-[11px] text-[#738298]">
+                      <p className="mt-1 text-[14px] text-[#95a4ba]">{item.subtitle}</p>
+                      <div className="mt-2 flex items-center gap-2 text-[13px] text-[#738298]">
                         <span>{item.source}</span>
                         <span>·</span>
                         <span>{item.timestamp}</span>

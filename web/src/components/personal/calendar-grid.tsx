@@ -27,7 +27,6 @@ type CalendarGridProps = {
   ) => void;
   onUnscheduleTask: (taskId: string) => void;
   onQuickCreateAtSlot: (date: string, startMinutes: number, title: string) => void;
-  onOpenPlanner: (dateKey: string) => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -50,7 +49,6 @@ export function CalendarGrid({
   onScheduleTask,
   onUnscheduleTask,
   onQuickCreateAtSlot,
-  onOpenPlanner,
   canUndo,
   canRedo,
   onUndo,
@@ -114,23 +112,20 @@ export function CalendarGrid({
       {/* Top toolbar */}
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1f242d] bg-[#08090b] px-[26px] py-4 max-[700px]:px-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#edf0f6]">Calendar</h1>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#23324f] bg-[#101829] px-2.5 py-0.5 text-[11px] font-medium text-[#8ba7ff]">
-            <Icon name="lock" className="size-3" /> Private
-          </span>
+          <h1>Calendar</h1>
           <div className="ml-2 flex items-center gap-1 rounded-full border border-[#252b36] bg-[#101318] p-0.5">
             <button
               type="button"
               onClick={() => stepDays(-1)}
               aria-label={mode === "day" ? "Previous day" : "Previous week"}
-              className="grid size-7 place-items-center rounded-full border-0 bg-transparent text-[#9ba9be] hover:bg-[#1c212c] hover:text-white"
+              className="grid size-8 place-items-center rounded-full border-0 bg-transparent text-[#9ba9be] hover:bg-[#1c212c] hover:text-white"
             >
               <Icon name="chevron-left" className="size-4" />
             </button>
             <button
               type="button"
               onClick={() => setAnchorDate(new Date())}
-              className="rounded-full border-0 bg-transparent px-2.5 py-1 text-[12px] font-medium text-[#dbe3f0] hover:bg-[#1c212c]"
+              className="rounded-full border-0 bg-transparent px-3 py-1 text-[14px] font-medium text-[#dbe3f0] hover:bg-[#1c212c]"
             >
               Today
             </button>
@@ -138,12 +133,12 @@ export function CalendarGrid({
               type="button"
               onClick={() => stepDays(1)}
               aria-label={mode === "day" ? "Next day" : "Next week"}
-              className="grid size-7 place-items-center rounded-full border-0 bg-transparent text-[#9ba9be] hover:bg-[#1c212c] hover:text-white"
+              className="grid size-8 place-items-center rounded-full border-0 bg-transparent text-[#9ba9be] hover:bg-[#1c212c] hover:text-white"
             >
               <Icon name="chevron-right" className="size-4" />
             </button>
           </div>
-          <span className="text-[14px] font-medium text-[#b9c6d8]">{rangeLabel}</span>
+          <span className="text-[15px] font-medium text-[#b9c6d8]">{rangeLabel}</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -155,9 +150,9 @@ export function CalendarGrid({
                 onClick={onUndo}
                 title="Undo"
                 aria-label="Undo last schedule change"
-                className="grid size-7 place-items-center rounded-full border-0 bg-transparent text-[#a8b6ca] hover:bg-[#1c212c] hover:text-white disabled:opacity-35"
+                className="grid size-8 place-items-center rounded-full border-0 bg-transparent text-[#a8b6ca] hover:bg-[#1c212c] hover:text-white disabled:opacity-35"
               >
-                <Icon name="undo-2" className="size-3.5" />
+                <Icon name="undo-2" className="size-4" />
               </button>
               <button
                 type="button"
@@ -165,15 +160,15 @@ export function CalendarGrid({
                 onClick={onRedo}
                 title="Redo"
                 aria-label="Redo schedule change"
-                className="grid size-7 place-items-center rounded-full border-0 bg-transparent text-[#a8b6ca] hover:bg-[#1c212c] hover:text-white disabled:opacity-35"
+                className="grid size-8 place-items-center rounded-full border-0 bg-transparent text-[#a8b6ca] hover:bg-[#1c212c] hover:text-white disabled:opacity-35"
               >
-                <Icon name="redo-2" className="size-3.5" />
+                <Icon name="redo-2" className="size-4" />
               </button>
             </div>
           )}
 
           <div
-            className="flex items-center rounded-full border border-[#252b36] bg-[#101318] p-0.5 text-[12px]"
+            className="flex items-center rounded-full border border-[#252b36] bg-[#101318] p-0.5 text-[14px]"
             role="group"
             aria-label="Calendar range"
           >
@@ -182,7 +177,7 @@ export function CalendarGrid({
                 key={option}
                 type="button"
                 onClick={() => setMode(option)}
-                className={`rounded-full border-0 px-3 py-1 font-medium capitalize transition-colors ${
+                className={`rounded-full border-0 px-3.5 py-1 font-medium capitalize transition-colors ${
                   mode === option
                     ? "bg-[#1f2633] text-[#edf0f6]"
                     : "bg-transparent text-[#8d9cb2] hover:text-[#dce4f2]"
@@ -192,15 +187,6 @@ export function CalendarGrid({
               </button>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => onOpenPlanner(toDateKey(anchorDate))}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#5f7fff] bg-[#2455eb] px-3.5 py-1.5 text-[13px] font-[550] text-white shadow-[0_4px_14px_#2455eb38,inset_0_1px_#ffffff24] transition-colors hover:border-[#89a0ff] hover:bg-[#3566f6]"
-          >
-            <Icon name="sparkles" className="size-3.5" />
-            Plan my day
-          </button>
         </div>
       </header>
 
@@ -209,16 +195,16 @@ export function CalendarGrid({
         {/* Unscheduled personal tasks rail */}
         <aside className="flex w-[276px] shrink-0 flex-col border-r border-[#1f242d] bg-[#0a0c10] max-[920px]:max-h-60 max-[920px]:w-full max-[920px]:border-r-0 max-[920px]:border-b">
           <div className="border-b border-[#1b2029] px-4 py-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-[13px] font-semibold text-[#dce4f2]">
-                Unscheduled ({unscheduledTasks.length})
-              </h2>
-              <span className="text-[11px] text-[#78879c]">Drag to block time</span>
-            </div>
+            <h2 className="text-[14px] font-semibold text-[#dce4f2]">
+              Unscheduled{" "}
+              <span className="text-[13px] font-medium text-[#8290a5]">
+                {unscheduledTasks.length}
+              </span>
+            </h2>
             <div className="relative mt-2">
               <Icon
                 name="search"
-                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-[#6e7d92]"
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#6e7d92]"
               />
               <input
                 type="text"
@@ -226,7 +212,7 @@ export function CalendarGrid({
                 onChange={(event) => setRailFilter(event.target.value)}
                 placeholder="Filter unscheduled…"
                 aria-label="Filter unscheduled tasks"
-                className="h-8 w-full rounded-lg border border-[#242a35] bg-[#0e1117] pr-2.5 pl-8 text-[12px] text-[#edf0f6] placeholder:text-[#667489]"
+                className="h-9 w-full rounded-lg border border-[#242a35] bg-[#0e1117] pr-3 pl-9 text-[14px] text-[#edf0f6] placeholder:text-[#667489]"
               />
             </div>
           </div>
@@ -266,15 +252,15 @@ export function CalendarGrid({
                         className="mt-0.5 size-3.5 shrink-0 text-[#5d6b80]"
                       />
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-[13px] font-medium text-[#e8edf6]">
+                        <div className="truncate text-[14px] font-medium text-[#eef0f5]">
                           {task.title}
                         </div>
-                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
-                          <span className="rounded-full border border-[#242c39] bg-[#151922] px-1.5 py-0.5 text-[#98a7bd]">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+                          <span className="rounded-full border border-[#242c39] bg-[#151922] px-2 py-0.5 text-[#98a7bd]">
                             {formatDuration(task.estimatedMinutes)}
                           </span>
                           {task.dueDate && (
-                            <span className="rounded-full border border-[#54411e] bg-[#241c0d] px-1.5 py-0.5 text-[#f2c464]">
+                            <span className="rounded-full border border-[#54411e] bg-[#241c0d] px-2 py-0.5 text-[#f2c464]">
                               Due {task.dueDate.slice(5)}
                             </span>
                           )}
@@ -288,7 +274,7 @@ export function CalendarGrid({
                             </span>
                           )}
                           {task.linkedRef && (
-                            <span className="font-mono text-[10px] text-[#8ba7ff]">
+                            <span className="font-mono text-[12px] text-[#8ba7ff]">
                               {task.linkedRef.key}
                             </span>
                           )}
