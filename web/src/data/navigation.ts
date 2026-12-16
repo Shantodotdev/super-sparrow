@@ -1,6 +1,6 @@
 /** The destinations offered by the command palette. */
 export const paletteLinks = [
-  { to: "/issues", label: "My issues" },
+  { to: "/", label: "Home" },
   { to: "/personal", label: "Personal Issues" },
   { to: "/calendar", label: "Calendar" },
   { to: "/inbox", label: "Inbox" },

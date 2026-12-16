@@ -148,7 +148,7 @@ export function useGlobalShortcuts(onHelp: () => void): void {
   useShortcutKeys({
     help: onHelp,
     goMine: () => {
-      void navigate({ to: "/issues" });
+      void navigate({ to: "/" });
     },
     goPeople: () => {
       void navigate({ to: "/settings" });

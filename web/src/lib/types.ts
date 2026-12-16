@@ -2,6 +2,7 @@
 // RFC 3339 strings, and an empty string means "none" for optional IDs, as the API sends them.
 
 export type NavSection =
+  | "home"
   | "issues"
   | "personal"
   | "calendar"

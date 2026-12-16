@@ -38,11 +38,11 @@ export function Sidebar() {
           </div>
           <div className="grid gap-[2px]">
             <NavItem
-              to="/issues"
-              icon="circle-user-round"
+              to="/"
+              icon="home"
               iconClassName="text-[#8ba7ff]"
-              label="My issues"
-              active={section === "issues" && !projectSlug}
+              label="Home"
+              active={section === "home"}
             />
             <NavItem
               to="/personal"
