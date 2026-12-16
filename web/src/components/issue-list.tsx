@@ -12,6 +12,7 @@ import {
   issueStatuses,
   statusGroupBackground as groupBackground,
   statusIcon,
+  statusIconColor,
 } from "../lib/issue-status";
 import type { Issue, IssueStatus } from "../lib/types";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -192,7 +193,10 @@ export function IssueList({
                           to="/$projectSlug/issues/$issue"
                           params={{ projectSlug: projectSlug(issue.project_id), issue: issue.key }}
                         >
-                          <Icon name={statusIcon[issue.status]} />
+                          <Icon
+                            name={statusIcon[issue.status]}
+                            className={statusIconColor[issue.status]}
+                          />
                           {issue.priority ? (
                             <span
                               className="flex"
@@ -308,9 +312,7 @@ function GroupHeading({
           name="chevron-down"
           className="transition-transform duration-180 ease-[ease] group-aria-[expanded=false]/toggle:-rotate-90 motion-reduce:transition-none"
         />
-        <span
-          className={`text-[17px] text-[#98a9c3] [&.status-backlog]:text-[#a9b6c8] [&.status-done]:text-[#44ce91] [&.status-in-progress]:text-[#4c7aff] [&.status-in-review]:text-[#a574ff] status-${slugify(status)}`}
-        >
+        <span className={`text-[17px] ${statusIconColor[status]} status-${slugify(status)}`}>
           <Icon name={statusIcon[status]} />
         </span>
         <strong>{issueStatusLabel[status]}</strong>
