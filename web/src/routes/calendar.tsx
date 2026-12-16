@@ -31,6 +31,7 @@ function PersonalCalendarPage() {
     <>
       <CalendarGrid
         tasks={store.tasks}
+        loading={store.loading}
         lists={store.lists}
         commitments={store.commitments}
         selectedTaskId={selectedTaskId}

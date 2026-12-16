@@ -8,7 +8,7 @@ import { PageHeader } from "../components/page-header";
 import { usePersonalTaskContextMenu } from "../components/personal/personal-task-context-menu";
 import { PersonalTaskDrawer } from "../components/personal/personal-task-drawer";
 import { PersonalTaskRow } from "../components/personal/personal-task-row";
-import { RowsSkeleton } from "../components/skeleton";
+import { Bone, RowsSkeleton } from "../components/skeleton";
 import { useToast } from "../components/toast";
 import { completionsByDay, sortOpenIssues } from "../lib/home-stats";
 import {
@@ -86,7 +86,10 @@ function HomePage() {
   const days = completionsByDay(assigned, store.tasks, now, chartDays);
   const thisWeek = days.slice(-7).reduce((total, day) => total + day.issues + day.tasks, 0);
 
-  const personalValue = (value: number) => (store.loading || store.error ? "–" : value);
+  const personalValue = (value: number) => {
+    if (store.loading) return <Bone className="h-7 w-14" />;
+    return store.error ? "–" : value;
+  };
   const tiles = [
     { label: "Open issues", value: openIssues.length },
     {

@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-router";
 import appCss from "../styles.css?url";
 import { AppShell } from "../components/app-shell";
-import { AppShellSkeleton } from "../components/skeleton";
+import { AppShellSkeleton } from "../components/app-skeleton";
 import { ToastProvider } from "../components/toast";
 import { clearQueryCache } from "../queries/persistence";
 import { desktopInvoke, isDesktop } from "../lib/desktop";

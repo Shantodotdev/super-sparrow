@@ -4,9 +4,11 @@ import { formatDuration } from "../../lib/personal-parse";
 import type { PersonalList, PersonalTask } from "../../lib/personal-types";
 import { Icon } from "../icon";
 import { Input } from "../input";
+import { RowsSkeleton } from "../skeleton";
 
 type CalendarUnscheduledProps = {
   tasks: PersonalTask[];
+  loading: boolean;
   listMap: Map<string, PersonalList>;
   selectedTaskId: string | null;
   onSelectTask: (id: string) => void;
@@ -19,6 +21,7 @@ type CalendarUnscheduledProps = {
 /** Side panel of open tasks without a time block; dropping a block here unschedules it. */
 export function CalendarUnscheduled({
   tasks,
+  loading,
   listMap,
   selectedTaskId,
   onSelectTask,
@@ -66,7 +69,9 @@ export function CalendarUnscheduled({
       </div>
 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
-        {visible.length === 0 ? (
+        {loading ? (
+          <RowsSkeleton label="Loading tasks" rows={5} />
+        ) : visible.length === 0 ? (
           <p className="px-2 py-8 text-center text-[13px] text-[#7c8ba0]">
             {query ? "No tasks match your search." : "Every open task has a time block."}
           </p>

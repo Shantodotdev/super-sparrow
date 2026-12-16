@@ -14,6 +14,7 @@ type CalendarMode = "day" | "week";
 
 type CalendarGridProps = {
   tasks: PersonalTask[];
+  loading: boolean;
   lists: PersonalList[];
   commitments: CalendarCommitment[];
   selectedTaskId: string | null;
@@ -67,6 +68,7 @@ function blockStyle(
 /** Day and week time-blocking calendar with drag-and-drop scheduling and due-date chips. */
 export function CalendarGrid({
   tasks,
+  loading,
   lists,
   commitments,
   selectedTaskId,
@@ -587,6 +589,7 @@ export function CalendarGrid({
         {panelOpen && (
           <CalendarUnscheduled
             tasks={unscheduledTasks}
+            loading={loading}
             listMap={listMap}
             selectedTaskId={selectedTaskId}
             onSelectTask={onSelectTask}

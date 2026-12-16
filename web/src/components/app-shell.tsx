@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Outlet, useMatches, useRouter } from "@tanstack/react-router";
 import { CommandPalette } from "./command-palette";
 import { AppFrame } from "./app-frame";
-import { AppShellSkeleton, IssueListSkeleton } from "./skeleton";
+import { AppShellSkeleton, PageContentSkeleton } from "./app-skeleton";
 import { clearQueryCache } from "../queries/persistence";
 import { ShortcutHelp, useGlobalShortcuts } from "./shortcuts";
 import { QuickCapture } from "./quick-capture";
@@ -172,7 +172,7 @@ function Shell() {
             <button onClick={() => void projects.refetch()}>Try again</button>
           </div>
         )}
-        {!projects.data && !projects.error && <IssueListSkeleton />}
+        {!projects.data && !projects.error && <PageContentSkeleton />}
         {!!projects.data?.length && <Outlet />}
         {!!projects.data?.length && (
           <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

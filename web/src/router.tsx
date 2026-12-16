@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
-import { PageContentSkeleton } from "./components/skeleton";
+import { PageContentSkeleton } from "./components/app-skeleton";
 import { ApiError } from "./lib/api";
 import type { Actor, NavSection } from "./lib/types";
 import { routeTree } from "./routeTree.gen";

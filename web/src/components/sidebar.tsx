@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMatches, useParams } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { countPersonalViews } from "../lib/personal-planner";
 import { usePersonalStore } from "../lib/personal-store";
+import type { NavSection } from "../lib/types";
 import { projectsQuery } from "../queries/project";
 import { Icon } from "./icon";
 import { NavItem } from "./nav-item";
 import { NewProjectModal } from "./new-project-modal";
+import { Bone } from "./skeleton";
 
 /** The main navigation. The highlighted item comes from the `section` in the route's static data. */
 export function Sidebar() {
-  const { data: projects = [] } = useQuery(projectsQuery);
+  const { data: projects } = useQuery(projectsQuery);
   const { tasks, inbox } = usePersonalStore();
   const { projectSlug } = useParams({ strict: false });
   const [collapsed, setCollapsed] = useState<string[]>([]);
@@ -24,61 +26,15 @@ export function Sidebar() {
 
   return (
     <>
-      <aside className="z-1 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 rail:w-[66px] rail:basis-[66px] rail:px-[8px] rail:py-[20px]">
-        <div className="flex items-center justify-center px-[13px] rail:px-[5px]">
-          <img
-            src="/logo.png"
-            className="h-[64px] w-[64px] flex-none rail:h-[40px] rail:w-[40px]"
-            alt=""
-          />
-        </div>
-        <nav className="mt-8 min-h-0 flex-1 overflow-y-auto" aria-label="Main navigation">
-          <div className="mx-[15px] mb-[8px] flex items-center justify-between text-[12px] font-medium tracking-wide text-[#7f8ea3] uppercase rail:hidden">
-            <span>Personal</span>
-          </div>
-          <div className="grid gap-[2px]">
-            <NavItem
-              to="/"
-              icon="home"
-              iconClassName="text-[#8ba7ff]"
-              label="Home"
-              active={section === "home"}
-            />
-            <NavItem
-              to="/personal"
-              icon="square-check"
-              iconClassName="text-[#44ce91]"
-              label="Personal Issues"
-              active={section === "personal"}
-              badge={todayCount}
-            />
-            <NavItem
-              to="/calendar"
-              icon="calendar"
-              iconClassName="text-[#4fc3f7]"
-              label="Calendar"
-              active={section === "calendar"}
-            />
-            <NavItem
-              to="/inbox"
-              icon="inbox"
-              iconClassName="text-[#f2c464]"
-              label="Inbox"
-              active={section === "inbox"}
-              badge={unreadInboxCount}
-            />
-          </div>
-
-          <div className="mx-[15px] mt-[24px] mb-[8px] flex items-center justify-between text-[12px] font-medium tracking-wide text-[#7f8ea3] uppercase rail:justify-center">
-            <span className="rail:hidden">Projects</span>
-            <button
-              aria-label="Add project"
-              className="grid place-items-center border-0 bg-transparent p-1 text-[#9ba9be] transition-colors hover:text-[#edf0f6] rail:mx-auto"
-              onClick={() => setCreating(true)}
-            >
-              <Icon name="plus" />
-            </button>
-          </div>
+      <SidebarView
+        section={section}
+        todayCount={todayCount}
+        inboxCount={unreadInboxCount}
+        onAddProject={() => setCreating(true)}
+      >
+        {!projects ? (
+          <ProjectNavSkeleton />
+        ) : (
           <div className="grid gap-[4px]">
             {projects.map((project) => {
               const expanded = !collapsed.includes(project.id);
@@ -155,30 +111,136 @@ export function Sidebar() {
               );
             })}
           </div>
-        </nav>
-
-        <div className="mt-3 border-t border-[#1b1f27] pt-3">
-          <div className="mx-[15px] mb-[6px] text-[12px] font-medium tracking-wide text-[#7f8ea3] uppercase rail:hidden">
-            System
-          </div>
-          <div className="grid gap-[2px]">
-            <NavItem
-              to="/integrations"
-              icon="blocks"
-              iconClassName="text-[#a574ff]"
-              label="Integrations"
-              active={section === "integrations"}
-            />
-            <NavItem
-              to="/settings"
-              icon="settings"
-              label="Settings"
-              active={section === "settings"}
-            />
-          </div>
-        </div>
-      </aside>
+        )}
+      </SidebarView>
       <NewProjectModal open={creating} onClose={() => setCreating(false)} />
     </>
+  );
+}
+
+type SidebarViewProps = {
+  section?: NavSection;
+  todayCount?: number;
+  inboxCount?: number;
+  /** Omitted while the app loads, which hides the button. */
+  onAddProject?: () => void;
+  children: ReactNode;
+};
+
+/**
+ * The navigation as drawn, with the project list passed in. It needs no data of its own, so the
+ * loading screen shows the fixed destinations before anything has arrived.
+ */
+export function SidebarView({
+  section,
+  todayCount,
+  inboxCount,
+  onAddProject,
+  children,
+}: SidebarViewProps) {
+  return (
+    <aside className="z-1 flex h-dvh w-[274px] shrink-0 basis-[274px] flex-col border-r border-[#20242b] bg-[#07080a] px-[13px] pt-[24px] pb-4 rail:w-[66px] rail:basis-[66px] rail:px-[8px] rail:py-[20px]">
+      <div className="flex items-center justify-center px-[13px] rail:px-[5px]">
+        <img
+          src="/logo.png"
+          className="h-[64px] w-[64px] flex-none rail:h-[40px] rail:w-[40px]"
+          alt=""
+        />
+      </div>
+      <nav className="mt-8 min-h-0 flex-1 overflow-y-auto" aria-label="Main navigation">
+        <div className="mx-[15px] mb-[8px] flex items-center justify-between text-[12px] font-medium tracking-wide text-[#7f8ea3] uppercase rail:hidden">
+          <span>Personal</span>
+        </div>
+        <div className="grid gap-[2px]">
+          <NavItem
+            to="/"
+            icon="home"
+            iconClassName="text-[#8ba7ff]"
+            label="Home"
+            active={section === "home"}
+          />
+          <NavItem
+            to="/personal"
+            icon="square-check"
+            iconClassName="text-[#44ce91]"
+            label="Personal Issues"
+            active={section === "personal"}
+            badge={todayCount}
+          />
+          <NavItem
+            to="/calendar"
+            icon="calendar"
+            iconClassName="text-[#4fc3f7]"
+            label="Calendar"
+            active={section === "calendar"}
+          />
+          <NavItem
+            to="/inbox"
+            icon="inbox"
+            iconClassName="text-[#f2c464]"
+            label="Inbox"
+            active={section === "inbox"}
+            badge={inboxCount}
+          />
+        </div>
+
+        <div className="mx-[15px] mt-[24px] mb-[8px] flex items-center justify-between text-[12px] font-medium tracking-wide text-[#7f8ea3] uppercase rail:justify-center">
+          <span className="rail:hidden">Projects</span>
+          {onAddProject && (
+            <button
+              aria-label="Add project"
+              className="grid place-items-center border-0 bg-transparent p-1 text-[#9ba9be] transition-colors hover:text-[#edf0f6] rail:mx-auto"
+              onClick={onAddProject}
+            >
+              <Icon name="plus" />
+            </button>
+          )}
+        </div>
+        {children}
+      </nav>
+
+      <div className="mt-3 border-t border-[#1b1f27] pt-3">
+        <div className="mx-[15px] mb-[6px] text-[12px] font-medium tracking-wide text-[#7f8ea3] uppercase rail:hidden">
+          System
+        </div>
+        <div className="grid gap-[2px]">
+          <NavItem
+            to="/integrations"
+            icon="blocks"
+            iconClassName="text-[#a574ff]"
+            label="Integrations"
+            active={section === "integrations"}
+          />
+          <NavItem
+            to="/settings"
+            icon="settings"
+            label="Settings"
+            active={section === "settings"}
+          />
+        </div>
+      </div>
+    </aside>
+  );
+}
+
+/** Placeholder projects, each a folder row with its pages under it. */
+export function ProjectNavSkeleton() {
+  return (
+    <div role="status" aria-label="Loading projects" className="grid gap-3 px-[15px] rail:px-2">
+      {["w-28", "w-24"].map((width) => (
+        <div key={width} className="grid gap-3">
+          <div className="flex items-center gap-3">
+            <Bone className="size-5 shrink-0" />
+            <Bone className={`h-4 rail:hidden ${width}`} />
+          </div>
+          {["w-16", "w-24", "w-20"].map((line) => (
+            <div key={line} className="ml-5 flex items-center gap-3 rail:hidden">
+              <Bone className="size-4 shrink-0" />
+              <Bone className={`h-3.5 ${line}`} />
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
   );
 }
