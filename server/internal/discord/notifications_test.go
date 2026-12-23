@@ -181,3 +181,26 @@ func TestDiscordSetGitHubChannelAndLinkGitHub(t *testing.T) {
 		t.Fatalf("an invalid login was not explained: %+v", reply)
 	}
 }
+
+func TestDeploymentPostsToProjectChannel(t *testing.T) {
+	h := newDiscordHarness(t)
+	h.route(t)
+	sha := "f7429a915837999f8b8dedcebd0f55d1f4e01869"
+
+	h.bot.Deployed(t.Context(), store.GitHubDeployment{
+		Repository: "acme/shop", Environment: "staging", SHA: sha, DeployedBy: "octocat",
+		CommitURL: "https://github.com/acme/shop/commit/" + sha, RunURL: "https://github.com/acme/shop/actions/runs/1",
+		ProjectID: h.pullRequest(t, "OPS").ProjectID,
+	})
+	post := <-h.posts
+	want := "**Deployed to staging · OPS**\n" +
+		"[acme/shop@f7429a9](https://github.com/acme/shop/commit/" + sha + ") · " +
+		"[deploy run](https://github.com/acme/shop/actions/runs/1)\n" +
+		"by <@" + firstUser + ">"
+	if post.Content != want || post.Flags != 4 || !slices.Equal(post.AllowedMentions.Users, []string{firstUser}) || len(post.AllowedMentions.Parse) != 0 {
+		t.Fatalf("message:\n%s\nwant:\n%s", post.Content, want)
+	}
+
+	h.bot.Deployed(t.Context(), store.GitHubDeployment{Repository: "acme/shop", Environment: "staging", SHA: sha})
+	h.noPost(t)
+}

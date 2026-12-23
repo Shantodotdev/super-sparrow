@@ -208,6 +208,8 @@ GitHub changes are recorded by the system actor. Their events target `repository
 
 ## Discord
 
+A linked project's channel also hears about deployments: a GitHub Actions job named `Roll out to <environment>` that succeeds is announced as **Deployed to <environment>**, with links to the commit and the run. The commit is the head of the branch the workflow ran on. This uses the **Check run** webhook the App already subscribes to.
+
 | Method and path                            | Access                   | What it does                                                                                           |
 | ------------------------------------------ | ------------------------ | ------------------------------------------------------------------------------------------------------ |
 | `GET /api/discord/guilds`                  | owner                    | Returns `{enabled, guilds}`; each guild has `{id, name, status}` (`pending`, `approved`, or `revoked`) |

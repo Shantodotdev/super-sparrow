@@ -218,6 +218,30 @@ type DiscordProjectChannel struct {
 	ChannelID  string `json:"channel_id"`
 }
 
+// GitHubDeployment is a workflow job that deployed successfully, as GitHub reported it.
+type GitHubDeployment struct {
+	Repository  string
+	Environment string
+	SHA         string
+	CommitURL   string
+	RunURL      string
+	DeployedBy  string
+	ProjectID   string
+}
+
+// ClaimGitHubDeployment records the delivery that reported a deployment and returns the repository
+// it came from. fresh is false when the delivery was already applied.
+func (s *Store) ClaimGitHubDeployment(ctx context.Context, deliveryID string, repositoryID int64) (repository GitHubRepository, fresh bool, err error) {
+	err = s.write(ctx, Caller{ActorID: SystemActorID}, func(w *writeTx) error {
+		if repository, err = getRepository(w.ctx, w.tx, repositoryID); err != nil {
+			return err
+		}
+		fresh, err = claimDelivery(w, deliveryID, "check_run")
+		return err
+	})
+	return repository, fresh, err
+}
+
 // claimDelivery records a webhook delivery and reports whether it is new. An empty ID is a
 // change that did not come from a delivery, such as a refresh, and is always applied.
 func claimDelivery(w *writeTx, deliveryID, event string) (bool, error) {

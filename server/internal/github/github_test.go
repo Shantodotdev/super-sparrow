@@ -213,8 +213,15 @@ func verifyJWT(token string, key *rsa.PublicKey, now time.Time) error {
 }
 
 type recordingNotifier struct {
-	mu    sync.Mutex
-	kinds []string
+	mu          sync.Mutex
+	kinds       []string
+	deployments []store.GitHubDeployment
+}
+
+func (n *recordingNotifier) Deployed(_ context.Context, deployment store.GitHubDeployment) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.deployments = append(n.deployments, deployment)
 }
 
 func (n *recordingNotifier) PullRequestChanged(_ context.Context, change store.GitHubPullRequestChange) {
@@ -609,6 +616,38 @@ func TestChecksDeliveriesRefreshTheCommit(t *testing.T) {
 	}
 	if !slices.Contains(h.kinds(), "github.checks.changed") {
 		t.Fatalf("no checks event in %v", h.kinds())
+	}
+}
+
+func TestSuccessfulRolloutIsAnnouncedOnce(t *testing.T) {
+	h := newHarness(t, false)
+	h.install()
+	sha := "f7429a915837999f8b8dedcebd0f55d1f4e01869"
+	rollout := func(name, action, conclusion string) map[string]any {
+		return map[string]any{
+			"action": action, "repository": repositoryObject(), "sender": map[string]any{"login": "octocat"},
+			"check_run": map[string]any{
+				"name": name, "conclusion": conclusion, "head_sha": sha,
+				"html_url": "https://github.com/acme/widgets/actions/runs/1/job/2",
+			},
+		}
+	}
+
+	h.deliver("check_run", "d-running", rollout("Roll out to staging", "created", ""))
+	h.deliver("check_run", "d-failed", rollout("Roll out to staging", "completed", "failure"))
+	h.deliver("check_run", "d-tests", rollout("Checks and tests", "completed", "success"))
+	h.deliver("check_run", "d-done", rollout("Roll out to staging", "completed", "success"))
+	h.deliver("check_run", "d-done", rollout("Roll out to staging", "completed", "success"))
+	h.service.Wait()
+
+	h.notifier.mu.Lock()
+	defer h.notifier.mu.Unlock()
+	if len(h.notifier.deployments) != 1 {
+		t.Fatalf("announced %+v", h.notifier.deployments)
+	}
+	got := h.notifier.deployments[0]
+	if got.Environment != "staging" || got.Repository != "acme/widgets" || got.SHA != sha || got.DeployedBy != "octocat" || got.ProjectID == "" {
+		t.Fatalf("deployment %+v", got)
 	}
 }
 

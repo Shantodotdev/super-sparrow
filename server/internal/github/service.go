@@ -14,10 +14,11 @@ import (
 
 const notifyTimeout = 20 * time.Second
 
-// Notifier is told about pull request changes worth announcing, such as in Discord. It decides
-// for itself what to do with each one.
+// Notifier is told about pull request changes and deployments worth announcing, such as in
+// Discord. It decides for itself what to do with each one.
 type Notifier interface {
 	PullRequestChanged(ctx context.Context, change store.GitHubPullRequestChange)
+	Deployed(ctx context.Context, deployment store.GitHubDeployment)
 }
 
 // Service applies GitHub webhook deliveries to the store and talks to GitHub as the App.
@@ -79,11 +80,16 @@ func (s *Service) notify(ctx context.Context, change store.GitHubPullRequestChan
 		return
 	}
 
+	s.inBackground(ctx, func(ctx context.Context) { s.notifier.PullRequestChanged(ctx, change) })
+}
+
+// inBackground runs an announcement after the delivery is answered, bounded by notifyTimeout.
+func (s *Service) inBackground(ctx context.Context, announce func(context.Context)) {
 	background := context.WithoutCancel(ctx)
 	s.jobs.Go(func() {
 		ctx, cancel := context.WithTimeout(background, notifyTimeout)
 		defer cancel()
-		s.notifier.PullRequestChanged(ctx, change)
+		announce(ctx)
 	})
 }
 
@@ -121,7 +127,12 @@ func (s *Service) HandleDelivery(ctx context.Context, event, deliveryID string, 
 		return s.reviewThread(ctx, deliveryID, body)
 	case "issue_comment":
 		return s.issueComment(ctx, deliveryID, body)
-	case "check_suite", "check_run", "status":
+	case "check_run":
+		if err := s.announceDeployment(ctx, deliveryID, body); err != nil {
+			return "", err
+		}
+		return s.checksChanged(ctx, event, body)
+	case "check_suite", "status":
 		return s.checksChanged(ctx, event, body)
 	default:
 		return "ignored", nil
