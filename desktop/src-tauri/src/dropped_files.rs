@@ -2,6 +2,7 @@
 //! file is but not what it holds, so the app notes the files of each drag itself and lets the page
 //! read those, and only those, for a short while.
 
+use std::io::Read;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -97,22 +98,55 @@ pub async fn read_dropped_file(
         return Err("that file was not dropped on the app".into());
     }
 
-    let name = path
-        .file_name()
-        .map(|name| name.to_string_lossy().into_owned());
-    let bytes = tauri::async_runtime::spawn_blocking(move || -> Result<Vec<u8>, String> {
-        let size = std::fs::metadata(&path)
-            .map_err(|error| error.to_string())?
-            .len();
-        if size > MAX_FILE_BYTES {
-            return Err(format!(
-                "{} is over 100 MB. Use Add files to attach it.",
-                name.unwrap_or_default()
-            ));
-        }
-        std::fs::read(&path).map_err(|error| error.to_string())
-    })
-    .await
-    .map_err(|error| error.to_string())??;
+    let bytes = tauri::async_runtime::spawn_blocking(move || read_file(&path))
+        .await
+        .map_err(|error| error.to_string())??;
     Ok(Response::new(bytes))
+}
+
+/// Rejects special files before opening and enforces the limit even if the file grows.
+fn read_file(path: &std::path::Path) -> Result<Vec<u8>, String> {
+    if !path.is_file() {
+        return Err("only regular files can be attached".into());
+    }
+    let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
+    let metadata = file.metadata().map_err(|error| error.to_string())?;
+    if !metadata.is_file() {
+        return Err("only regular files can be attached".into());
+    }
+
+    let too_large = || {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        format!("{name} is over 100 MB. Use Add files to attach it.")
+    };
+    if metadata.len() > MAX_FILE_BYTES {
+        return Err(too_large());
+    }
+
+    let mut bytes = Vec::with_capacity(metadata.len() as usize);
+    file.take(MAX_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(too_large());
+    }
+    Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reads_regular_files_but_rejects_directories() {
+        let path = std::path::Path::new("Cargo.toml");
+        assert_eq!(read_file(path).unwrap(), include_bytes!("../Cargo.toml"));
+        assert!(read_file(std::path::Path::new(".")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rejects_devices_even_when_their_size_is_zero() {
+        assert!(read_file(std::path::Path::new("/dev/null")).is_err());
+    }
 }
