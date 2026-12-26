@@ -33,6 +33,7 @@ export function MarkdownView({
 }) {
   const editor = useEditor(
     {
+      injectCSS: false,
       extensions: viewExtensions,
       content: markdown,
       contentType: "markdown",

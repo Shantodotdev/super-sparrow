@@ -222,6 +222,7 @@ function DocxEditor({
   onDraft: BodyProps["onDraft"];
 }) {
   const editor = useEditor({
+    injectCSS: false,
     extensions,
     content: html,
     editable: editing,

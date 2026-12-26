@@ -381,3 +381,55 @@
 .tok-changed-del {
   background-color: #f8514966;
 }
+
+/* Serve editor layout with the app because the page policy blocks TipTap's inline stylesheet. */
+.ProseMirror {
+  position: relative;
+  white-space: break-spaces;
+  overflow-wrap: break-word;
+  font-variant-ligatures: none;
+}
+
+.ProseMirror [contenteditable="false"] {
+  white-space: normal;
+}
+
+.ProseMirror [contenteditable="false"] [contenteditable="true"],
+.ProseMirror pre {
+  white-space: pre-wrap;
+}
+
+img.ProseMirror-separator {
+  display: inline !important;
+  width: 0 !important;
+  height: 0 !important;
+  border: 0 !important;
+  margin: 0 !important;
+}
+
+.ProseMirror-hideselection * {
+  caret-color: transparent;
+}
+
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+
+.ProseMirror-gapcursor {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+}
+
+.ProseMirror-focused .ProseMirror-gapcursor {
+  display: block;
+  width: 20px;
+  border-top: 1px solid currentColor;
+  animation: editor-caret 1.1s steps(2, start) infinite;
+}
+
+@keyframes editor-caret {
+  to {
+    visibility: hidden;
+  }
+}

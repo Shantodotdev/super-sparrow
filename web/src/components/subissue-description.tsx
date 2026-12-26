@@ -31,6 +31,7 @@ export function SubissueDescription({ issue, subissue }: { issue: Issue; subissu
   });
   const [state, setState] = useState(autosave.state);
   const editor = useEditor({
+    injectCSS: false,
     extensions: markdownExtensions("Add a description…"),
     content: autosave.state.plan,
     contentType: "markdown",

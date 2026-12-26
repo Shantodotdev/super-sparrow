@@ -41,6 +41,7 @@ export function MarkdownEditor({
   className = "",
 }: MarkdownEditorProps) {
   const editor = useEditor({
+    injectCSS: false,
     extensions: markdownExtensions(placeholder),
     content: value,
     contentType: "markdown",

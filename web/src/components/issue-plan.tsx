@@ -37,6 +37,7 @@ export function IssuePlan({ issue }: { issue: Issue }) {
   });
   const [state, setState] = useState(autosave.state);
   const editor = useEditor({
+    injectCSS: false,
     extensions: markdownExtensions("Add a description…"),
     content: autosave.state.plan,
     contentType: "markdown",
