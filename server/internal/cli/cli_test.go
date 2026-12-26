@@ -317,3 +317,21 @@ func TestCLICallsAllAgentTools(t *testing.T) {
 		t.Fatalf("CLI recorded %d agent writes", agentWrites)
 	}
 }
+
+func TestClientRejectsTruncatedResponse(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		chunk := make([]byte, 32<<10)
+		for range maxResponseBytes / len(chunk) {
+			if _, err := w.Write(chunk); err != nil {
+				return
+			}
+		}
+		w.Write([]byte("x"))
+	}))
+	defer server.Close()
+	base, _ := url.Parse(server.URL)
+	c := newClient(base, "", "", "")
+	if data, err := c.request(t.Context(), http.MethodGet, "/api/test", nil, nil); err == nil || !strings.Contains(err.Error(), "response exceeds") || data != nil {
+		t.Fatalf("received %d bytes, error %v", len(data), err)
+	}
+}

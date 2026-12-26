@@ -15,6 +15,7 @@ import (
 )
 
 const requestTimeout = 30 * time.Second
+const maxResponseBytes = 16 << 20
 
 // client calls the Super Sparrow API with an agent token or a CLI session token.
 type client struct {
@@ -95,9 +96,12 @@ func (c *client) request(ctx context.Context, method, path string, query url.Val
 	}
 	defer response.Body.Close()
 
-	data, err := io.ReadAll(io.LimitReader(response.Body, 16<<20))
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read response: %w", err)
+	}
+	if len(data) > maxResponseBytes {
+		return nil, fmt.Errorf("%s %s: response exceeds %d bytes", method, path, maxResponseBytes)
 	}
 	if response.StatusCode >= 300 {
 		failure := &apiError{Status: response.StatusCode, Message: strings.TrimSpace(string(data))}
