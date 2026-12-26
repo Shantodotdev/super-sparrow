@@ -26,7 +26,7 @@ const resources = new Set([
 
 type CacheSession = {
   actorID: string;
-  stop: () => void;
+  stop?: () => void;
 };
 
 const sessions = new WeakMap<QueryClient, CacheSession>();
@@ -135,6 +135,7 @@ export function persistQueryCache(client: QueryClient, actorID: string): boolean
   try {
     storage = window.sessionStorage;
   } catch {
+    sessions.set(client, { actorID });
     return true;
   }
 
@@ -195,7 +196,7 @@ export function persistQueryCache(client: QueryClient, actorID: string): boolean
 
 /** Discards unusable query data without hiding a rendered preview while authentication recovers. */
 function discardQueryCache(client: QueryClient): void {
-  sessions.get(client)?.stop();
+  sessions.get(client)?.stop?.();
   sessions.delete(client);
   client.clear();
 
