@@ -43,14 +43,20 @@ async fn check(app: &AppHandle) -> Result<Outcome, tauri_plugin_updater::Error> 
         return Ok(Outcome::Waiting);
     }
 
-    update.download_and_install(|_, _| {}, || {}).await?;
+    let bytes = update.download(|_, _| {}, || {}).await?;
+    if any_window_open(app) {
+        return Ok(Outcome::Waiting);
+    }
+
+    update.install(bytes)?;
     app.restart()
 }
 
 fn any_window_open(app: &AppHandle) -> bool {
-    ["main", "capture"].into_iter().any(|label| {
-        app.get_webview_window(label)
-            .and_then(|window| window.is_visible().ok())
-            .unwrap_or(false)
-    })
+    [crate::MAIN_WINDOW, crate::CAPTURE_WINDOW]
+        .into_iter()
+        .any(|label| {
+            app.get_webview_window(label)
+                .is_some_and(|window| window.is_visible().unwrap_or(true))
+        })
 }
