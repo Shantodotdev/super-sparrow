@@ -43,6 +43,9 @@ export function getRouter() {
     },
   });
 
+  // Release large revision buffers when their viewer closes, including revisions seeded on save.
+  queryClient.setQueryDefaults(["attachment-content"], { gcTime: 0 });
+
   if (typeof window !== "undefined" && window.location.pathname.replace(/\/+$/, "") !== "/signin")
     restoreQueryCache(queryClient);
 
