@@ -339,3 +339,30 @@ func (f *fixture) requestWith(method, path, credential string, headers map[strin
 	f.handler.ServeHTTP(response, request)
 	return response
 }
+
+func TestCLIOwnerCanOnlyManageOwnTokensAndGitHubLogin(t *testing.T) {
+	f := newFixture(t)
+	app := f.signIn("olive@example.com")
+	cli := f.cliSignIn("olive@example.com")
+	invite := f.request(http.MethodPost, "/api/people", app, map[string]string{"display_name": "Max Member", "email": "max@example.com", "role": "member"})
+	wantStatus(t, invite, http.StatusCreated)
+
+	member := f.signIn("max@example.com")
+	secret, tokenID := f.createToken(member)
+	path := "/api/people/" + f.meOf(member, nil).ID + "/github"
+	login := map[string]string{"login": "maxdev"}
+
+	wantStatus(t, f.request(http.MethodGet, "/api/tokens?all=true", cli, nil), http.StatusForbidden)
+	wantStatus(t, f.request(http.MethodDelete, "/api/tokens/"+tokenID, cli, nil), http.StatusNotFound)
+	wantStatus(t, f.request(http.MethodGet, "/api/me", secret, nil), http.StatusOK)
+	wantStatus(t, f.request(http.MethodPut, path, cli, login), http.StatusForbidden)
+
+	wantStatus(t, f.request(http.MethodGet, "/api/tokens?all=true", app, nil), http.StatusOK)
+	wantStatus(t, f.request(http.MethodDelete, "/api/tokens/"+tokenID, app, nil), http.StatusNoContent)
+	wantStatus(t, f.request(http.MethodPut, path, app, login), http.StatusOK)
+
+	_, own := f.createToken(cli)
+	wantStatus(t, f.request(http.MethodGet, "/api/tokens", cli, nil), http.StatusOK)
+	wantStatus(t, f.request(http.MethodDelete, "/api/tokens/"+own, cli, nil), http.StatusNoContent)
+	wantStatus(t, f.request(http.MethodPut, "/api/people/"+f.owner.ID+"/github", cli, map[string]string{"login": "olive"}), http.StatusOK)
+}

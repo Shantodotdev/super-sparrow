@@ -190,8 +190,8 @@ func (s *server) listTokens(w http.ResponseWriter, r *http.Request) error {
 	switch r.URL.Query().Get("all") {
 	case "":
 	case "true":
-		if !id.actor.IsOwner() {
-			return forbiddenRequest("only an owner can list everyone's tokens")
+		if !id.actor.IsOwner() || id.client != store.ClientBrowser {
+			return forbiddenRequest("only an owner in the desktop app can list everyone's tokens")
 		}
 		owner = ""
 	default:

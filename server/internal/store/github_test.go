@@ -1085,6 +1085,7 @@ func TestListGitHubPullRequests(t *testing.T) {
 
 func TestSetGitHubLogin(t *testing.T) {
 	tm := newTeam(t)
+	tm.owner.Client = ClientBrowser
 	member, owner := tm.member.ActorID, tm.owner.ActorID
 
 	account := got(tm.store.SetGitHubLogin(tm.ctx, tm.member, member, " @MaxDev ")).must(t)
@@ -1149,6 +1150,7 @@ func TestSetGitHubLogin(t *testing.T) {
 
 func TestSetGitHubLoginValidates(t *testing.T) {
 	tm := newTeam(t)
+	tm.owner.Client = ClientBrowser
 	for _, login := range []string{"-lead", "trail-", "has space", "dou--ble", "under_score", "dot.ted", strings.Repeat("a", 40), "name/x", "@@name", "émile"} {
 		_, err := tm.store.SetGitHubLogin(tm.ctx, tm.member, tm.member.ActorID, login)
 		if err == nil {

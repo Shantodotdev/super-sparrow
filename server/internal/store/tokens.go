@@ -196,7 +196,7 @@ func (s *Store) RenewAgentToken(ctx context.Context, by Caller, tokenID string) 
 }
 
 // RevokeAgentToken stops a token from working. A person can revoke their own tokens, and an
-// owner can revoke anyone's.
+// owner in the desktop app can revoke anyone's.
 func (s *Store) RevokeAgentToken(ctx context.Context, by Caller, tokenID string) error {
 	return s.write(ctx, by, func(w *writeTx) error {
 		if err := w.requireHuman("revoke agent tokens"); err != nil {
@@ -207,7 +207,7 @@ func (s *Store) RevokeAgentToken(ctx context.Context, by Caller, tokenID string)
 		if err != nil {
 			return err
 		}
-		if token.OwnerActorID != w.caller.ID && !w.caller.IsOwner() {
+		if token.OwnerActorID != w.caller.ID && (!w.caller.IsOwner() || w.client != ClientBrowser) {
 			return notFound("agent token")
 		}
 		if token.RevokedAt != nil {

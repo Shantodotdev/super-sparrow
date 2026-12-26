@@ -78,6 +78,7 @@ func TestTokenExpiresAndRenews(t *testing.T) {
 
 func TestRevokingTokens(t *testing.T) {
 	tm := newTeam(t)
+	tm.owner.Client = ClientBrowser
 	mine := got(tm.store.CreateAgentToken(tm.ctx, tm.member, newToken("codex", "secret-mine"))).must(t)
 	other := got(tm.store.CreateAgentToken(tm.ctx, tm.member, newToken("codex", "secret-other"))).must(t)
 	owners := got(tm.store.CreateAgentToken(tm.ctx, tm.owner, newToken("codex", "secret-owner"))).must(t)

@@ -1141,8 +1141,8 @@ func (s *Store) ListGitHubAccounts(ctx context.Context) ([]GitHubAccount, error)
 	return accounts, rows.Err()
 }
 
-// SetGitHubLogin sets or clears a teammate's GitHub login. People set their own and owners set
-// anyone's; a Discord agent sets only the login of the person it works for. Sparrow does not
+// SetGitHubLogin sets or clears a teammate's GitHub login. People set their own and owners in
+// the desktop app set anyone's. A Discord agent sets only the login of its owner. Sparrow does not
 // check that the person owns the GitHub account.
 func (s *Store) SetGitHubLogin(ctx context.Context, by Caller, personID, login string) (*GitHubAccount, error) {
 	login = strings.TrimPrefix(strings.TrimSpace(login), "@")
@@ -1153,7 +1153,8 @@ func (s *Store) SetGitHubLogin(ctx context.Context, by Caller, personID, login s
 	var account *GitHubAccount
 	err := s.write(ctx, by, func(w *writeTx) error {
 		switch {
-		case w.caller.Kind == ActorHuman && (w.caller.ID == personID || w.caller.IsOwner()):
+		case w.caller.Kind == ActorHuman && w.caller.ID == personID:
+		case w.caller.IsOwner() && w.client == ClientBrowser:
 		case w.caller.Kind == ActorAgent && w.client == ClientDiscord && w.caller.OwnerActorID == personID:
 		default:
 			return forbidden("you can set only your own GitHub username")
