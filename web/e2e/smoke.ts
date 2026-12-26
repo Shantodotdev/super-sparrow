@@ -159,19 +159,19 @@ try {
     await evaluate(
       `Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})))`,
     );
-    await screenshot(name);
-    if (
-      !(await evaluate(`(() => {
-      const dialog = document.querySelector('[role="dialog"]');
+    await until(
+      () =>
+        evaluate(`(() => {
       const menu = document.querySelector('[role="listbox"]');
       const rect = menu.getBoundingClientRect();
       const visible = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
       const trigger = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
       const expectedLeft = Math.max(12, Math.min(trigger.left, innerWidth - 12 - rect.width));
       return Math.abs(rect.left - expectedLeft) < 1 && menu.matches(":popover-open") && rect.top >= 0 && rect.bottom <= innerHeight && menu.contains(visible);
-    })()`))
-    )
-      throw new Error("Status menu must be visible and clickable without scrolling the form");
+    })()`),
+      "status menu is visible and clickable without scrolling the form",
+    );
+    await screenshot(name);
     checks++;
     const formScroll = await evaluate(`document.querySelector('[role="dialog"]').scrollTop`);
     await evaluate(
