@@ -112,7 +112,7 @@ func (s *Service) RequestCode(ctx context.Context, address, clientIP string) err
 	if ok, retry := s.perIP.Allow(clientIP); !ok {
 		return &RateLimitError{RetryAfter: retry}
 	}
-	if ok, retry := s.perEmail.Allow(normalized); !ok {
+	if ok, retry := s.perEmail.Allow(string(Hash(normalized))); !ok {
 		return &RateLimitError{RetryAfter: retry}
 	}
 

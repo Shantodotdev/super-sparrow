@@ -161,7 +161,7 @@ func TestCodeRequestsAreRateLimitedPerEmailAndPerIP(t *testing.T) {
 		}
 	}
 	var limited *RateLimitError
-	if err := f.service.RequestCode(f.ctx, "olive@example.com", "198.51.100.1"); !errors.As(err, &limited) || limited.RetryAfter <= 0 {
+	if err := f.service.RequestCode(f.ctx, " Olive@Example.com ", "198.51.100.1"); !errors.As(err, &limited) || limited.RetryAfter <= 0 {
 		t.Fatalf("over the per-email limit: %v", err)
 	}
 
