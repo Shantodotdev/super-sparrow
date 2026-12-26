@@ -81,6 +81,10 @@ func (l *Limiter) Check(key string) (bool, time.Duration) {
 
 	now := l.now()
 	recent := l.recent(key, now)
+	if len(recent) == 0 {
+		delete(l.hits, key)
+		return true, 0
+	}
 	l.hits[key] = recent
 	if len(recent) >= l.limit {
 		return false, recent[0].Add(l.window).Sub(now)
@@ -88,7 +92,7 @@ func (l *Limiter) Check(key string) (bool, time.Duration) {
 	return true, 0
 }
 
-// Record counts a hit for key, whether or not it is within the limit.
+// Record counts a hit for key even above the limit. Only the newest hits affect retry time.
 func (l *Limiter) Record(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -98,5 +102,9 @@ func (l *Limiter) Record(key string) {
 	if l.calls%sweepEvery == 0 {
 		l.sweep(now)
 	}
-	l.hits[key] = append(l.recent(key, now), now)
+	recent := l.recent(key, now)
+	if len(recent) == l.limit {
+		recent = recent[1:]
+	}
+	l.hits[key] = append(recent, now)
 }
