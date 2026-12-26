@@ -190,12 +190,13 @@ try {
     await evaluate(
       `document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}))`,
     );
-    if (
-      !(await evaluate(
-        `!!document.querySelector('[role="dialog"]') && !document.querySelector('[role="listbox"]')`,
-      ))
-    )
-      throw new Error("Escape should close the status menu and leave the form open");
+    await until(
+      () =>
+        evaluate(
+          `!!document.querySelector('[role="dialog"]') && !document.querySelector('[role="listbox"]')`,
+        ),
+      "Escape closes the status menu and leaves the form open",
+    );
     checks++;
   };
   const input = async (selector: string, value: string) => {
@@ -230,12 +231,16 @@ try {
     return response.ok ? response.text() : undefined;
   }, "test mailbox");
   await input('input[autocomplete="one-time-code"]', code);
+  await waitText("Your open issues by status");
+  if (!(await evaluate(`location.pathname === "/"`))) throw new Error("Sign-in did not open Home");
+  checks++;
+  await click("Issues");
   await waitText("Meta comments");
   const projectSlug = await evaluate(
     `fetch('/api/projects').then(r=>r.json()).then(b=>b.projects.find(p=>p.key === 'WP').slug)`,
   );
   if (!(await evaluate(`location.pathname === '/' + ${JSON.stringify(projectSlug)} + '/issues'`)))
-    throw new Error("Sign-in did not open a project URL");
+    throw new Error("Issues link did not open a project URL");
   checks++;
   if (projectSlug !== "wp-agent") throw new Error("Project URL must use a generated name slug");
   checks++;
@@ -251,6 +256,9 @@ try {
   await navigate(`/${projectSlug}/issues`);
   await waitText("Meta comments");
   const press = async (key: string, modifiers = key === "?" ? 8 : 0) => {
+    await evaluate(
+      "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+    );
     const code = /^[a-z]$/i.test(key) ? `Key${key.toUpperCase()}` : key === "?" ? "Slash" : key;
     for (const type of ["keyDown", "keyUp"]) {
       await call("Input.dispatchKeyEvent", {
@@ -430,6 +438,7 @@ try {
     () => evaluate(`location.pathname === '/' + ${JSON.stringify(projectSlug)} + '/milestones'`),
     "go to milestones",
   );
+  await waitText("New milestone");
   await press("g");
   await press("i");
   await until(
@@ -612,18 +621,20 @@ try {
   await until(
     () =>
       evaluate(
-        `Promise.all([fetch('/api/projects/WP/labels').then(r=>r.json()), fetch('/api/issues/WP-2').then(r=>r.json())]).then(([labels, detail])=>labels.labels.some(label=>label.name === 'Browser label' && label.color === '#f2a9ae' && detail.issue.label_ids.includes(label.id)))`,
+        `Promise.all([fetch('/api/projects/WP/labels').then(r=>r.json()), fetch('/api/issues/WP-2').then(r=>r.json())]).then(([labels, detail])=>labels.labels.some(label=>label.name === 'Browser label' && label.color === '#ff6b6b' && detail.issue.label_ids.includes(label.id)))`,
       ),
     "persist label in the project and attach it to the issue",
   );
   checks++;
 
+  await click("Subissues 0");
+  await waitText("No subissues yet.");
   if (
     !(await evaluate(
-      `!!document.querySelector('section[aria-label="Subissues"]') && !!document.querySelector('aside section[aria-label="Subissues sidebar"]') && !document.querySelector('main aside').innerText.includes('Review rounds')`,
+      `!!document.querySelector('section[aria-label="Subissues"] button[aria-label="Add subissue"]') && !document.querySelector('main aside').innerText.includes('Review rounds')`,
     ))
   )
-    throw new Error("Subissues must appear below the plan and replace sidebar review rounds");
+    throw new Error("Subissues must be editable on their tab without sidebar review rounds");
   checks++;
   await evaluate(
     `(() => { const trigger = document.querySelector('section[aria-label="Subissues"] button'); trigger.focus(); trigger.click(); })()`,
@@ -649,14 +660,12 @@ try {
   await until(
     () =>
       evaluate(
-        `!document.querySelector('[role=dialog]') && [...document.querySelectorAll('section[aria-label^="Subissues"]')].every(s=>s.innerText.includes('Browser child') && s.innerText.includes('WP-2.1'))`,
+        `!document.querySelector('[role=dialog]') && document.querySelector('section[aria-label="Subissues"] li button')?.textContent.includes('WP-2.1Browser child')`,
       ),
-    "show the created subissue in both lists",
+    "show the created subissue in the grouped list",
   );
   checks++;
-  await evaluate(
-    `document.querySelector('aside section[aria-label="Subissues sidebar"] li button').click()`,
-  );
+  await evaluate(`document.querySelector('section[aria-label="Subissues"] li button').click()`);
   await until(
     () => evaluate(`!!document.querySelector('[aria-label="Subissue description"] strong')`),
     "render saved subissue Markdown",
@@ -726,12 +735,13 @@ try {
   await until(
     () =>
       evaluate(
-        `!document.querySelector('[role=dialog]') && [...document.querySelectorAll('section[aria-label^="Subissues"]')].every(s=>!!s.querySelector('button[aria-label="WP-2.1: Browser child, Done"]') && s.innerText.includes('1/1'))`,
+        `!document.querySelector('[role=dialog]') && !!document.querySelector('[data-drop-status="done"] button[aria-label="WP-2.1: Browser child, Done"]') && document.querySelector('section[aria-label="Subissues"]').innerText.includes('1/1')`,
       ),
-    "edit subissue status from the sidebar",
+    "move the edited subissue to the Done group",
   );
   checks++;
   await navigate(`/${projectSlug}/issues/WP-2`);
+  await click("Subissues 1");
   await waitText("Browser child");
   if (
     !(await evaluate(
@@ -746,9 +756,9 @@ try {
   await until(
     () =>
       evaluate(
-        `[...document.querySelectorAll('section[aria-label^="Subissues"]')].every(s=>s.innerText.includes('Live child'))`,
+        `document.querySelector('section[aria-label="Subissues"] [data-drop-status="todo"]')?.innerText.includes('Live child')`,
       ),
-    "receive live subissue creation in both lists",
+    "receive live subissue creation in the Todo group",
   );
   checks++;
   await screenshot("subissues-desktop");
@@ -830,6 +840,8 @@ try {
     throw new Error("Closing the subissue dialog should restore focus to its trigger");
   checks++;
   await call("Emulation.clearDeviceMetricsOverride", {});
+  await click("Plan");
+  await waitText("Browser checklist");
 
   if (
     !(await evaluate(`(() => {
@@ -862,7 +874,7 @@ try {
   await waitText("Browser persisted comment");
   if (
     !(await evaluate(
-      `(() => {const chip=[...document.querySelectorAll('.label-chip')].find(e=>e.textContent === 'Browser label'); return chip && getComputedStyle(chip).color === 'rgb(242, 169, 174)';})()`,
+      `(() => {const chip=[...document.querySelectorAll('.label-chip')].find(e=>e.textContent === 'Browser label'); return chip && getComputedStyle(chip).color === 'rgb(255, 107, 107)';})()`,
     ))
   )
     throw new Error("Label color did not survive a reload");
@@ -918,19 +930,24 @@ try {
   checks++;
   await evaluate(`document.querySelector('[role="combobox"][aria-label="Assignee"]').click()`);
   await until(
-    () => evaluate(`document.querySelectorAll('[role="option"]').length > 1`),
+    () =>
+      evaluate(
+        `document.querySelectorAll('[role="listbox"][aria-label="Assignee"] [role="option"]').length > 1`,
+      ),
     "open assignee choices",
   );
   if (
     !(await evaluate(`fetch('/api/people').then(r=>r.json()).then(b=>{
-    const options=[...document.querySelectorAll('[role="option"]')];
+    const options=[...document.querySelectorAll('[role="listbox"][aria-label="Assignee"] [role="option"]')];
     const humans=b.actors.filter(a=>a.kind === 'human' && !a.disabled_at);
     return options.length === humans.length + 1 && humans.every(a=>options.some(o=>o.textContent.includes(a.display_name) && !!o.querySelector('.avatar')));
   })`))
   )
     throw new Error("Assignee options must show teammate avatars and exclude agents");
   checks++;
-  await evaluate(`document.querySelectorAll('[role="option"]')[1].click()`);
+  await evaluate(
+    `document.querySelectorAll('[role="listbox"][aria-label="Assignee"] [role="option"]')[1].click()`,
+  );
   await until(
     () =>
       evaluate(`fetch('/api/issues/WP-2').then(r=>r.json()).then(b=>!!b.issue.assignee_actor_id)`),
@@ -947,8 +964,17 @@ try {
       ),
     "create and attach a milestone",
   );
+  await until(
+    () =>
+      evaluate(
+        `document.querySelector('button[aria-label="Milestone"][aria-expanded="false"]')?.textContent.includes("Browser milestone")`,
+      ),
+    "close the saved milestone selector",
+  );
   checks++;
-  await evaluate(`document.querySelector('button[aria-label="Labels"]').click()`);
+  await evaluate(
+    `(() => { const button = document.querySelector('main aside button[aria-label="Labels"]'); button.scrollIntoView({block:"center"}); button.click(); })()`,
+  );
   await input('input[aria-label="Search or create labels"]', "Detail label");
   await click("Create labels: “Detail label”");
   await waitText("Choose a color");
@@ -963,7 +989,7 @@ try {
   await until(
     () =>
       evaluate(
-        `Promise.all([fetch('/api/issues/WP-2').then(r=>r.json()),fetch('/api/projects/WP/labels').then(r=>r.json())]).then(([detail,resources])=>resources.labels.some(l=>l.name === 'Detail label' && l.color === '#a1e4cd' && detail.issue.label_ids.includes(l.id)))`,
+        `Promise.all([fetch('/api/issues/WP-2').then(r=>r.json()),fetch('/api/projects/WP/labels').then(r=>r.json())]).then(([detail,resources])=>resources.labels.some(l=>l.name === 'Detail label' && l.color === '#3fd9a0' && detail.issue.label_ids.includes(l.id)))`,
       ),
     "create a colored label on the issue page",
   );
@@ -1244,9 +1270,8 @@ try {
   checks++;
   await navigate(`/${projectSlug}/issues/WP-1/reviews/1`);
   await waitText("Browser finding");
-  await evaluate(
-    `document.activeElement?.blur(); document.body.dispatchEvent(new KeyboardEvent('keydown', {key:'l', bubbles:true}));`,
-  );
+  await evaluate("document.activeElement?.blur()");
+  await press("d");
   await until(
     () =>
       evaluate(
@@ -1351,10 +1376,10 @@ try {
   );
   if (
     !(await evaluate(
-      `!document.querySelector('[aria-label="Codex MCP setup"]') && !document.querySelector('pre[aria-label="Permanent MCP setup prompt"]') && document.querySelector('[role=combobox][aria-label="Agent"] img')?.getAttribute('src') === '/brands/codex.png'`,
+      `!document.querySelector('input[aria-label="New agent token"]') && document.querySelector('[role=combobox][aria-label="Agent"] img')?.getAttribute('src') === '/brands/codex.png'`,
     ))
   )
-    throw new Error("Setup instructions must be hidden until a token is generated");
+    throw new Error("The selected agent must be visible before a token is generated");
   checks++;
   await input("[role=dialog] input", "Browser token");
   await click("Create token");
@@ -1378,16 +1403,16 @@ try {
   checks++;
   if (
     !(await evaluate(`(() => {
-    const token = document.querySelector('input[aria-label="New agent token"]').value;
-    const setup = document.querySelector('[aria-label="Codex MCP setup"]');
-    const prompt = setup?.querySelector('pre[aria-label="Permanent MCP setup prompt"]')?.textContent;
-    return token.startsWith('ssp_') && !!prompt && !prompt.includes(token)
-      && prompt.includes(location.origin + '/mcp') && prompt.includes('http_headers_helper')
-      && prompt.includes('~/.codex/config.toml') && !prompt.includes('claude mcp add-json')
-      && [...setup.querySelectorAll('button')].some(button => button.textContent.trim() === 'Copy setup prompt' && !button.disabled);
+    const field = document.querySelector('input[aria-label="New agent token"]');
+    const guidance = document.querySelector('[role=dialog]').innerText;
+    return field.readOnly && field.value.startsWith('ssp_') && !guidance.includes(field.value)
+      && guidance.includes('Codex token is shown only once')
+      && guidance.includes('CI or a remote server') && guidance.includes('sparrow setup');
   })()`))
   )
-    throw new Error("Generated tokens must show the selected client's secret-free setup prompt");
+    throw new Error(
+      "Generated tokens must show one-time Codex credentials and secret-free CLI guidance",
+    );
   checks++;
   await click("Done");
   await waitText("Browser token");
@@ -1563,19 +1588,33 @@ try {
   checks++;
   await navigate(`/${secondSlug}/activity`);
   await waitText("Activity");
+  await waitText("created SECOND-1");
   if (!(await evaluate(`!document.querySelector('main').innerText.includes('FIRST-1')`)))
     throw new Error("Activity leaked another project");
   checks++;
-  await navigate("/activity");
+  await navigate("/inbox");
+  await waitText("Snoozed");
+  await press("g");
+  await press("a");
+  await until(() => evaluate(`location.pathname === '/activity'`), "go to activity");
   await waitText("Track what’s happening across your projects, issues, and agents.");
-  await navigate("/issues");
-  await waitText("Assigned to you");
+  await navigate("/");
+  await waitText("Your issues");
   if (
     !(await evaluate(
-      `(() => {const nav = document.querySelector('nav[aria-label="Main navigation"]'); const groups = nav.querySelectorAll('section'); return nav.querySelector('a[href="/issues"]').textContent.includes('My issues') && nav.querySelector('a[href="/activity"]').textContent.includes('Activity') && groups.length === 2 && [...groups].every(g => g.querySelectorAll('a').length === 2 && g.textContent.includes('Issues') && g.textContent.includes('Milestones') && !g.textContent.includes('Open findings'));})()`,
+      `(() => {
+        const nav = document.querySelector('nav[aria-label="Main navigation"]');
+        const groups = nav.querySelectorAll('section');
+        const roots = {'/':'Home', '/personal':'Personal Issues', '/calendar':'Calendar', '/inbox':'Inbox'};
+        const links = {issues:'Issues', pulls:'Pull requests', milestones:'Milestones', alerts:'Alerts', reports:'Reports'};
+        return Object.entries(roots).every(([href, label]) => nav.querySelector('a[href="' + href + '"]')?.textContent.includes(label))
+          && groups.length === 2 && ${JSON.stringify([firstSlug, secondSlug])}.every(slug =>
+            [...groups].some(g => g.querySelectorAll('a').length === 5 && Object.entries(links).every(([path, label]) =>
+              g.querySelector('a[href="/' + slug + '/' + path + '"]')?.textContent.includes(label))));
+      })()`,
     ))
   )
-    throw new Error("Sidebar must keep root links and the issues and milestones links per project");
+    throw new Error("Sidebar must keep personal links and all five links for each project");
   checks++;
   await navigate("/settings/sessions");
   await waitText("Current");
