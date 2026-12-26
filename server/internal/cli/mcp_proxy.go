@@ -17,6 +17,9 @@ import (
 // server's request limit.
 const maxMCPMessage = 1 << 20
 
+// maxMCPRequests bounds concurrent HTTP calls and their buffered responses per bridge.
+const maxMCPRequests = 8
+
 // JSON-RPC codes for a request the bridge could not deliver, and one it refused to read.
 const (
 	jsonRPCInternalError  = -32603
@@ -36,6 +39,7 @@ func (r *runner) serveMCP(ctx context.Context, args []string) error {
 
 	bridge := &mcpBridge{client: r.client, out: r.out}
 	reader := bufio.NewReaderSize(r.stdin, 64<<10)
+	slots := make(chan struct{}, maxMCPRequests)
 	var inFlight sync.WaitGroup
 	defer inFlight.Wait()
 
@@ -47,10 +51,16 @@ func (r *runner) serveMCP(ctx context.Context, args []string) error {
 			continue
 		}
 		if len(bytes.TrimSpace(line)) > 0 {
-			// Requests run side by side, so a slow tool call does not hold up the others.
+			// Apply backpressure before starting another goroutine.
+			select {
+			case slots <- struct{}{}:
+			case <-ctx.Done():
+				return ctx.Err()
+			}
 			inFlight.Add(1)
 			go func(message []byte) {
 				defer inFlight.Done()
+				defer func() { <-slots }()
 				bridge.forward(ctx, message)
 			}(line)
 		}
