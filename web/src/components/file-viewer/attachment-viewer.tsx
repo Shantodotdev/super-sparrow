@@ -147,8 +147,8 @@ export function AttachmentViewer({
     if (!draft || !editBase) return;
 
     try {
-      const body = await draft.serialize();
-      await save.mutateAsync({ attachment: editBase, body });
+      await save.mutateAsync({ attachment: editBase, serialize: draft.serialize });
+      save.reset();
       setEditBase(null);
       setDraft(null);
     } catch {
@@ -227,7 +227,12 @@ export function AttachmentViewer({
           )}
           {editable && editing && (
             <>
-              <button type="button" className={buttonClass} onClick={stopEditing}>
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={save.isPending}
+                onClick={stopEditing}
+              >
                 Cancel
               </button>
               <button
@@ -243,7 +248,9 @@ export function AttachmentViewer({
           <DownloadLink url={attachment.url} filename={attachment.filename} />
         </div>
       </header>
-      <div className="min-h-0 flex-1 overflow-auto">{body}</div>
+      <div inert={save.isPending} className="min-h-0 flex-1 overflow-auto">
+        {body}
+      </div>
     </section>
   );
 }

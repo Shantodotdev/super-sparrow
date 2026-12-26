@@ -1,4 +1,10 @@
-import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  mutationOptions,
+  queryOptions,
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { apiErrorFromText } from "../lib/api";
 import { attachmentsQuery } from "./attachments";
 import type { Attachment } from "../lib/types";
@@ -30,19 +36,22 @@ export const attachmentContentQuery = (attachment: Pick<Attachment, "id" | "revi
     },
   });
 
-/** The edit to store: the attachment as the editor loaded it and its new bytes. */
-export type SaveContentInput = { attachment: Attachment; body: Uint8Array<ArrayBuffer> };
+/** The original revision and the draft to serialize while the save is pending. */
+type SaveContentInput = {
+  attachment: Pick<Attachment, "id" | "revision">;
+  serialize: () => Promise<Uint8Array<ArrayBuffer>> | Uint8Array<ArrayBuffer>;
+};
 
 /**
  * Saves new bytes for an attachment against the revision the editor started from. The server
  * answers 409 when someone saved first. On success the issue's attachment list and the content
  * cache move to the new revision.
  */
-export function useSaveAttachmentContent(issueKey: string) {
-  const client = useQueryClient();
-
-  return useMutation<Attachment, Error, SaveContentInput>({
-    mutationFn: async ({ attachment, body }) => {
+export function saveAttachmentOptions(client: QueryClient, issueKey: string) {
+  return mutationOptions({
+    gcTime: 0,
+    mutationFn: async ({ attachment, serialize }: SaveContentInput) => {
+      const body = await serialize();
       const path = `${contentPath(attachment)}?revision=${attachment.revision}`;
       const response = await fetch(path, {
         method: "PUT",
@@ -52,9 +61,9 @@ export function useSaveAttachmentContent(issueKey: string) {
       });
       const text = await response.text().catch(() => "");
       if (!response.ok) throw apiErrorFromText(response.status, text, `PUT ${path}`);
-      return (JSON.parse(text) as { attachment: Attachment }).attachment;
+      return { saved: (JSON.parse(text) as { attachment: Attachment }).attachment, body };
     },
-    onSuccess: (saved, { body }) => {
+    onSuccess: ({ saved, body }) => {
       const key = attachmentsQuery({ issueKey }).queryKey;
       client.setQueryData<Attachment[]>(key, (current) =>
         current?.map((item) => (item.id === saved.id ? saved : item)),
@@ -63,6 +72,10 @@ export function useSaveAttachmentContent(issueKey: string) {
       void client.invalidateQueries({ queryKey: ["attachments", issueKey.toUpperCase()] });
     },
   });
+}
+
+export function useSaveAttachmentContent(issueKey: string) {
+  return useMutation(saveAttachmentOptions(useQueryClient(), issueKey));
 }
 
 /** Returns a function that refreshes an issue's attachments, so a viewer picks up a revision someone else saved. */
