@@ -282,10 +282,10 @@ func (s *server) noSuchEndpoint(w http.ResponseWriter, r *http.Request) {
 
 	if len(allowed) > 0 {
 		w.Header().Set("Allow", strings.Join(allowed, ", "))
-		writeJSON(w, http.StatusMethodNotAllowed, errorBody{Error: r.Method + " is not allowed on " + r.URL.Path + "; use " + strings.Join(allowed, ", ")})
+		writeJSON(w, http.StatusMethodNotAllowed, errorBody{Error: r.Method + " is not allowed on " + safeRequestPath(r) + "; use " + strings.Join(allowed, ", ")})
 		return
 	}
-	writeJSON(w, http.StatusNotFound, errorBody{Error: "no such API endpoint: " + r.Method + " " + r.URL.Path})
+	writeJSON(w, http.StatusNotFound, errorBody{Error: "no such API endpoint: " + r.Method + " " + safeRequestPath(r)})
 }
 
 func methodNotAllowed(w http.ResponseWriter, _ *http.Request) {

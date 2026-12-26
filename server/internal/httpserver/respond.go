@@ -55,7 +55,7 @@ func (s *server) writeError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrInvalidTransition):
 		writeJSON(w, http.StatusConflict, errorBody{Error: store.Explain(err)})
 	default:
-		s.logger.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+		s.logger.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", safeRequestPath(r), "error", err)
 		writeJSON(w, http.StatusInternalServerError, errorBody{Error: "internal server error"})
 	}
 }

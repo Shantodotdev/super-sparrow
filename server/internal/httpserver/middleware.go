@@ -3,6 +3,8 @@ package httpserver
 import (
 	"log/slog"
 	"net/http"
+	"path"
+	"strings"
 	"time"
 )
 
@@ -19,6 +21,15 @@ func (r *statusRecorder) WriteHeader(status int) {
 // Unwrap lets http.ResponseController reach the underlying writer, so event streams can flush.
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
 
+// safeRequestPath keeps CLI sign-in codes out of logs and error responses, even for unmatched routes.
+func safeRequestPath(r *http.Request) string {
+	const requests = "/api/auth/cli/requests/"
+	if strings.HasPrefix(r.URL.Path, requests) || strings.HasPrefix(path.Clean(r.URL.Path), requests) {
+		return requests + "{code}"
+	}
+	return r.URL.Path
+}
+
 // logRequests logs one line per request with its method, path, status, and duration.
 func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -29,7 +40,7 @@ func logRequests(logger *slog.Logger, next http.Handler) http.Handler {
 
 		logger.InfoContext(r.Context(), "request",
 			"method", r.Method,
-			"path", r.URL.Path,
+			"path", safeRequestPath(r),
 			"status", recorder.status,
 			"duration_ms", time.Since(started).Milliseconds(),
 		)
@@ -42,7 +53,7 @@ func recoverPanics(logger *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		defer func() {
 			if recovered := recover(); recovered != nil {
-				logger.ErrorContext(r.Context(), "handler panicked", "path", r.URL.Path, "panic", recovered)
+				logger.ErrorContext(r.Context(), "handler panicked", "path", safeRequestPath(r), "panic", recovered)
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 			}
 		}()
