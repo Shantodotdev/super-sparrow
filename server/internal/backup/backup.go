@@ -311,12 +311,8 @@ func ResolveCopy(name string) (string, error) {
 // be encrypted to, and writes it as the database at target after PRAGMA integrity_check passes. It refuses to replace an existing database, so a
 // restore never overwrites data by accident; move the old file aside first.
 func Restore(ctx context.Context, bucket *r2.Bucket, key string, identities []age.Identity, target string) (int64, error) {
-	for _, path := range []string{target, target + "-wal", target + "-shm"} {
-		if _, err := os.Stat(path); err == nil {
-			return 0, fmt.Errorf("%s already exists; move the old database aside before restoring", path)
-		} else if !errors.Is(err, os.ErrNotExist) {
-			return 0, fmt.Errorf("check %s: %w", path, err)
-		}
+	if err := checkRestoreTarget(target); err != nil {
+		return 0, err
 	}
 
 	dir, err := os.MkdirTemp(filepath.Dir(target), ".sparrow-restore-")
@@ -340,10 +336,27 @@ func Restore(ctx context.Context, bucket *r2.Bucket, key string, identities []ag
 		return 0, err
 	}
 
-	if err := os.Rename(restored, target); err != nil {
-		return 0, fmt.Errorf("move the restored database into place: %w", err)
+	// Recheck SQLite sidecars after the download. Link publishes the verified file
+	// atomically and fails if another process creates the destination first.
+	if err := checkRestoreTarget(target); err != nil {
+		return 0, err
+	}
+	if err := os.Link(restored, target); err != nil {
+		return 0, fmt.Errorf("link the restored database into place: %w", err)
 	}
 	return size, nil
+}
+
+// checkRestoreTarget refuses existing databases and SQLite recovery files.
+func checkRestoreTarget(target string) error {
+	for _, path := range []string{target, target + "-wal", target + "-shm", target + "-journal"} {
+		if _, err := os.Lstat(path); err == nil {
+			return fmt.Errorf("%s already exists; move the old database aside before restoring", path)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("check %s: %w", path, err)
+		}
+	}
+	return nil
 }
 
 // decryptTo decrypts and decompresses an encrypted copy into path and returns its size.

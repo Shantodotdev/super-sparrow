@@ -213,6 +213,28 @@ func TestBackupsUploadPruneAndRestore(t *testing.T) {
 		}
 	}
 
+	// A second process can start a database while the copy is downloading.
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		target := filepath.Join(t.TempDir(), "restore.db")
+		competing := target + suffix
+		download := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if err := os.WriteFile(competing, []byte("keep"), 0o600); err != nil {
+				t.Error(err)
+			}
+			fake.ServeHTTP(w, r)
+		}))
+		endpoint, _ := url.Parse(download.URL)
+		source := r2.NewBucketAt(endpoint, "auto", "key-id", "secret", "bucket")
+		_, err := Restore(ctx, source, SyncKey, []age.Identity{identity}, target)
+		download.Close()
+		if err == nil || !strings.Contains(err.Error(), "already exists") {
+			t.Fatalf("restore with concurrent file %s: %v", competing, err)
+		}
+		if data, err := os.ReadFile(competing); err != nil || string(data) != "keep" {
+			t.Fatalf("concurrent file changed: %q, %v", data, err)
+		}
+	}
+
 	other, err := age.GenerateX25519Identity()
 	if err != nil {
 		t.Fatal(err)
