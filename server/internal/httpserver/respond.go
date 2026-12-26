@@ -88,10 +88,12 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	decoder.DisallowUnknownFields()
 
-	err := decoder.Decode(dst)
+	err := decoder.Decode(&dst)
 	var typeErr *json.UnmarshalTypeError
 	var tooLarge *http.MaxBytesError
 	switch {
+	case err == nil && dst == nil:
+		return &store.ValidationError{Field: "body", Message: "must be a JSON object"}
 	case err == nil:
 	case errors.Is(err, io.EOF):
 		return &store.ValidationError{Field: "body", Message: "is required"}
@@ -106,7 +108,10 @@ func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
 		return &store.ValidationError{Field: "body", Message: "must be valid JSON"}
 	}
 
-	if decoder.More() {
+	if err := decoder.Decode(new(json.RawMessage)); err != io.EOF {
+		if errors.As(err, &tooLarge) {
+			return &store.ValidationError{Field: "body", Message: fmt.Sprintf("must be at most %d bytes", maxBodyBytes)}
+		}
 		return &store.ValidationError{Field: "body", Message: "must hold one JSON object"}
 	}
 	return nil
