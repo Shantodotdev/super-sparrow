@@ -150,6 +150,9 @@ export function useGlobalShortcuts(onHelp: () => void): void {
     goMine: () => {
       void navigate({ to: "/" });
     },
+    goActivity: () => {
+      void navigate({ to: "/activity" });
+    },
     goPeople: () => {
       void navigate({ to: "/settings" });
     },
