@@ -92,6 +92,8 @@ describe("serializeDelimited", () => {
       "a,b\r\n1,2",
       'x,"y, z"\n"q ""r""","line\nbreak"\n',
       "a,,c\n\nx\n",
+      '""',
+      'value\r\n""',
       "",
     ]) {
       expect(serializeDelimited(parseDelimited(text, ","), ",")).toBe(text);

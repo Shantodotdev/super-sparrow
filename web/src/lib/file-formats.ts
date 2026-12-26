@@ -210,7 +210,10 @@ function quoteField(value: string, delimiter: string): string {
 /** Writes a table back as CSV or TSV text with the table's line ending and trailing newline. */
 export function serializeDelimited(table: DelimitedTable, delimiter: string): string {
   const body = table.rows
-    .map((row) => row.map((value) => quoteField(value, delimiter)).join(delimiter))
+    .map((row, index) => {
+      const line = row.map((value) => quoteField(value, delimiter)).join(delimiter);
+      return !line && !table.trailingNewline && index === table.rows.length - 1 ? '""' : line;
+    })
     .join(table.newline);
   return table.trailingNewline && table.rows.length > 0 ? body + table.newline : body;
 }
