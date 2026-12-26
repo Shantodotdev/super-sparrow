@@ -84,7 +84,8 @@ func readMessage(reader *bufio.Reader) ([]byte, error) {
 	for {
 		chunk, err := reader.ReadSlice('\n')
 		if !tooLarge {
-			line = append(line, chunk...)
+			// The newline frames the message and is not part of its HTTP body.
+			line = append(line, bytes.TrimSuffix(chunk, []byte{'\n'})...)
 			if len(line) > maxMCPMessage {
 				tooLarge, line = true, nil
 			}
@@ -92,7 +93,7 @@ func readMessage(reader *bufio.Reader) ([]byte, error) {
 		if errors.Is(err, bufio.ErrBufferFull) {
 			continue
 		}
-		if tooLarge && err == nil {
+		if tooLarge && (err == nil || errors.Is(err, io.EOF)) {
 			return nil, errMessageTooLarge
 		}
 		return line, err

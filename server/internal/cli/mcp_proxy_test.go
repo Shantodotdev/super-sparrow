@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"bufio"
 	"context"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -44,4 +46,18 @@ func TestMCPBridgeBoundsConcurrentRequests(t *testing.T) {
 			t.Errorf("forwarded %d requests, want %d", got, total)
 		}
 	})
+}
+
+func TestMCPMessageSizeExcludesDelimiterAndChecksEOF(t *testing.T) {
+	limit := strings.Repeat("a", maxMCPMessage)
+	reader := bufio.NewReader(strings.NewReader(limit + "\n" + limit + "b"))
+	if line, err := readMessage(reader); err != nil || string(line) != limit {
+		t.Fatalf("at limit: %d bytes, %v", len(line), err)
+	}
+	if _, err := readMessage(reader); !errors.Is(err, errMessageTooLarge) {
+		t.Fatalf("oversized final message: %v", err)
+	}
+	if _, err := readMessage(reader); !errors.Is(err, io.EOF) {
+		t.Fatalf("after final message: %v", err)
+	}
 }
